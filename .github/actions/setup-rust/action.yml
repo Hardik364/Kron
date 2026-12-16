@@ -29,5 +29,9 @@ runs:
     - name: Install system packages
       shell: bash
       run: |
-        sudo apt-get update -qq
+        # A third-party source on the runner image (packages.microsoft.com) sometimes
+        # fails with 403. The packages below come from Ubuntu's archive, so carry on
+        # and let apt-get install report anything that is really missing.
+        sudo apt-get update -qq -o Acquire::Retries=3 ||
+          echo "::warning::apt-get update reported errors; installing from the sources that did update"
         sudo apt-get install -y --no-install-recommends clang libbpf-dev cmake pkg-config libssl-dev

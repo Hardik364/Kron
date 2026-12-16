@@ -62,40 +62,6 @@ jobs:
           components: clippy
       - name: cargo clippy
         run: bash .github/scripts/each-workspace.sh cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings
-      # TEMPORARY: every lint in one run while the findings are being fixed. Remove before merging.
-      - name: Clippy census
-        if: always()
-        run: |
-          for ws in kron-core kron-nano kron-standard; do
-            (cd "$ws" && cargo clippy --workspace --all-targets --locked --keep-going --message-format=json -- --cap-lints warn > "$RUNNER_TEMP/clippy-$ws.json" || true)
-          done
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: clippy-census
-          path: ${{ runner.temp }}/clippy-*.json
-
-  # TEMPORARY: Clippy applies its machine-applicable fixes; the diff is uploaded for review. Remove before merging.
-  clippy-fix:
-    name: Clippy fix (temporary)
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/setup-rust
-        with:
-          components: clippy
-      - name: cargo clippy --fix
-        run: |
-          for ws in kron-core kron-nano kron-standard; do
-            (cd "$ws" && cargo clippy --fix --allow-dirty --allow-staged --workspace --all-targets --locked --keep-going -- --cap-lints warn) || true
-          done
-          git diff > "$RUNNER_TEMP/clippy-fix.patch"
-          git diff --stat | tail -3
-      - uses: actions/upload-artifact@v4
-        with:
-          name: clippy-fix
-          path: ${{ runner.temp }}/clippy-fix.patch
 
   test:
     name: Unit Tests
