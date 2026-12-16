@@ -22,6 +22,9 @@ env:
   CARGO_TARGET_DIR: ${{ github.workspace }}/target
   # Line tables keep backtraces readable and the target dir small.
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  # DuckDB 0.10 bundles C++ sources that rely on <cstdint> arriving through other headers,
+  # which newer GCC versions no longer do. Remove this after upgrading the duckdb crate.
+  CXXFLAGS: -include cstdint
 
 # Main's branch protection requires the jobs named Check, Format, Clippy,
 # Unit Tests and Security Audit. Keep those names if you rename anything here.
@@ -34,7 +37,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-rust
       - name: cargo check
-        run: bash .github/scripts/each-workspace.sh cargo check --workspace --all-targets --locked
+        run: bash .github/scripts/each-workspace.sh cargo check --workspace --all-targets --locked --keep-going
 
   fmt:
     name: Format
@@ -58,7 +61,19 @@ jobs:
         with:
           components: clippy
       - name: cargo clippy
-        run: bash .github/scripts/each-workspace.sh cargo clippy --workspace --all-targets --locked -- -D warnings
+        run: bash .github/scripts/each-workspace.sh cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings
+      # TEMPORARY: every lint in one run while the findings are being fixed. Remove before merging.
+      - name: Clippy census
+        if: always()
+        run: |
+          for ws in kron-core kron-nano kron-standard; do
+            (cd "$ws" && cargo clippy --workspace --all-targets --locked --keep-going --message-format=json -- --cap-lints warn > "$RUNNER_TEMP/clippy-$ws.json" || true)
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: clippy-census
+          path: ${{ runner.temp }}/clippy-*.json
 
   test:
     name: Unit Tests
@@ -67,8 +82,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-rust
-      - name: cargo test
-        run: bash .github/scripts/each-workspace.sh cargo test --workspace --lib --locked
+      - name: cargo test (libraries and binaries)
+        run: bash .github/scripts/each-workspace.sh cargo test --workspace --lib --bins --locked --no-fail-fast
+        env:
+          WORKSPACES: kron-core kron-standard
+      # kron-nano only has binaries, and cargo refuses --lib when there is no library.
+      - name: cargo test (kron-nano binaries)
+        if: success() || failure()
+        run: bash .github/scripts/each-workspace.sh cargo test --workspace --bins --locked --no-fail-fast
+        env:
+          WORKSPACES: kron-nano
 
   audit:
     name: Security Audit

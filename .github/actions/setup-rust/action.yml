@@ -17,6 +17,8 @@ runs:
     # All three workspaces build into one shared target dir (CARGO_TARGET_DIR in ci.yml).
     - uses: Swatinem/rust-cache@v2
       with:
+        # Keep compiled dependencies even when a check fails, so the next run is fast.
+        cache-on-failure: true
         workspaces: |
           kron-core -> ../target
           kron-nano -> ../target
