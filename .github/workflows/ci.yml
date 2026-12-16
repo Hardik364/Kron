@@ -88,7 +88,7 @@ jobs:
       - name: cargo clippy --fix
         run: |
           for ws in kron-core kron-nano kron-standard; do
-            (cd "$ws" && cargo clippy --fix --allow-dirty --allow-staged --workspace --all-targets --locked -- --cap-lints warn) || true
+            (cd "$ws" && cargo clippy --fix --allow-dirty --allow-staged --workspace --all-targets --locked --keep-going -- --cap-lints warn) || true
           done
           git diff > "$RUNNER_TEMP/clippy-fix.patch"
           git diff --stat | tail -3
