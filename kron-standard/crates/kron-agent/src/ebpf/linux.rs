@@ -85,7 +85,7 @@ impl EbpfManager {
 
         let sensitive_paths = cfg.sensitive_paths.clone();
         let reader_task = tokio::task::spawn_blocking(move || {
-            run_ring_buffer_reader(ring_buf, event_tx, sensitive_paths);
+            run_ring_buffer_reader(ring_buf, &event_tx, &sensitive_paths);
         });
 
         tracing::info!("eBPF programs loaded and attached");
@@ -144,15 +144,15 @@ impl EbpfManager {
 /// Exits when `event_tx` is dropped (all receivers gone — agent shutting down).
 fn run_ring_buffer_reader(
     mut ring_buf: RingBuf<aya::maps::MapData>,
-    event_tx: mpsc::Sender<RawBpfEvent>,
-    sensitive_paths: Vec<String>,
+    event_tx: &mpsc::Sender<RawBpfEvent>,
+    sensitive_paths: &[String],
 ) {
     loop {
         // `next()` returns None once the buffer is drained; it does not block.
         while let Some(item) = ring_buf.next() {
             let data: &[u8] = &item;
 
-            match decode_ring_buf_record(data, &sensitive_paths) {
+            match decode_ring_buf_record(data, sensitive_paths) {
                 Ok(Some(event)) => {
                     if event_tx.blocking_send(event).is_err() {
                         // Receiver dropped — agent is shutting down.

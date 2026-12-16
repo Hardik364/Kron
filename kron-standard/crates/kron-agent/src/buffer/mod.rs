@@ -170,7 +170,7 @@ impl DiskBuffer {
                 let next_path = Self::segment_path(&self.data_dir, next_id);
                 if next_path.exists() || next_id <= self.write_segment_id {
                     // Delete the fully-consumed segment.
-                    let freed = fs::metadata(&segment_path).map(|m| m.len()).unwrap_or(0);
+                    let freed = fs::metadata(&segment_path).map_or(0, |m| m.len());
                     fs::remove_file(&segment_path).map_err(|e| {
                         AgentError::Buffer(format!(
                             "cannot remove drained segment {}: {e}",
@@ -211,7 +211,7 @@ impl DiskBuffer {
         // Quick check: if the write segment is the same as the read segment
         // and the read offset equals the write segment's size, the buffer is empty.
         if self.read_pos.segment_id == self.write_segment_id {
-            let size = fs::metadata(&current).map(|m| m.len()).unwrap_or(0);
+            let size = fs::metadata(&current).map_or(0, |m| m.len());
             return self.read_pos.offset >= size;
         }
         false
@@ -229,7 +229,7 @@ impl DiskBuffer {
         // Rotate segment if current one is full.
         let seg_path = Self::segment_path(&self.data_dir, self.write_segment_id);
         if seg_path.exists() {
-            let seg_size = fs::metadata(&seg_path).map(|m| m.len()).unwrap_or(0);
+            let seg_size = fs::metadata(&seg_path).map_or(0, |m| m.len());
             if seg_size + record_size > self.config.segment_size_bytes() {
                 self.write_segment_id += 1;
             }
@@ -263,7 +263,7 @@ impl DiskBuffer {
             }
 
             let oldest_path = Self::segment_path(&self.data_dir, oldest_id);
-            let freed = fs::metadata(&oldest_path).map(|m| m.len()).unwrap_or(0);
+            let freed = fs::metadata(&oldest_path).map_or(0, |m| m.len());
 
             // Count the events we are dropping for the metric/log.
             let dropped = Segment::open_read(&oldest_path)

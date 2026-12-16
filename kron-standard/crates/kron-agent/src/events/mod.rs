@@ -98,8 +98,8 @@ pub fn process_create_to_kron_event(
     let username = c_str_from_bytes(&ev.username);
 
     let mut argv_parts: Vec<String> = Vec::with_capacity(ev.argc as usize);
-    for i in 0..(ev.argc as usize).min(ev.argv.len()) {
-        let arg = c_str_from_bytes(&ev.argv[i]);
+    for raw_arg in ev.argv.iter().take(ev.argc as usize) {
+        let arg = c_str_from_bytes(raw_arg);
         if !arg.is_empty() {
             argv_parts.push(arg);
         }
