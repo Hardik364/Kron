@@ -405,9 +405,14 @@ fn split_tag(tag_and_msg: &str) -> (String, String) {
         .find(['[', ':', ' '])
         .unwrap_or(tag_and_msg.len());
     let app = tag_and_msg[..end].to_owned();
-    let msg = tag_and_msg[end..]
-        .trim_start_matches(['[', ']', ':', ' '])
-        .to_owned();
+    let mut rest = &tag_and_msg[end..];
+    // Skip an optional "[pid]" after the tag.
+    if let Some(after_bracket) = rest.strip_prefix('[') {
+        rest = after_bracket
+            .find(']')
+            .map_or(rest, |close| &after_bracket[close + 1..]);
+    }
+    let msg = rest.trim_start_matches([':', ' ']).to_owned();
     (app, msg)
 }
 

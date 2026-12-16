@@ -230,6 +230,7 @@ mod tests {
             .event_type("placeholder")
             .raw("{}")
             .severity(Severity::Info)
+            .ts(chrono::Utc::now())
             .build()
             .unwrap()
     }

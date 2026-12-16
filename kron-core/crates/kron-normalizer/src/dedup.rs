@@ -76,6 +76,7 @@ mod tests {
             .event_type("test_event")
             .raw("raw log line")
             .severity(Severity::Low)
+            .ts(chrono::Utc::now())
             .build()
             .unwrap()
     }

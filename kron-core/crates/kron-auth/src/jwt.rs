@@ -148,6 +148,9 @@ impl JwtService {
     pub fn validate(&self, token: &str) -> Result<JwtClaims, AuthError> {
         let mut validation = Validation::new(Algorithm::RS256);
         validation.validate_exp = true;
+        // jsonwebtoken allows 60 s past `exp` by default. This service checks tokens it
+        // issued itself, so there is no clock skew to allow for: expired means expired.
+        validation.leeway = 0;
 
         decode::<JwtClaims>(token, &self.keys.decoding, &validation)
             .map(|data| data.claims)
