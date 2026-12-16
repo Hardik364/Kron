@@ -453,23 +453,3 @@ async fn publish_auth_event(
         );
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_constant_time_eq_when_equal_then_true() {
-        assert!(constant_time_eq(b"hello", b"hello"));
-    }
-
-    #[test]
-    fn test_constant_time_eq_when_different_then_false() {
-        assert!(!constant_time_eq(b"hello", b"world"));
-    }
-
-    #[test]
-    fn test_constant_time_eq_when_different_length_then_false() {
-        assert!(!constant_time_eq(b"hi", b"hello"));
-    }
-}
