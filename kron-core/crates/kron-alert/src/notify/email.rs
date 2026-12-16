@@ -194,8 +194,10 @@ mod tests {
         let notifier = EmailNotifier::new(SmtpConfig::default());
         // SmtpConfig::default() sets host = "localhost", not empty.
         // Verify the guard actually blocks on empty host.
-        let mut config = SmtpConfig::default();
-        config.host = String::new();
+        let config = SmtpConfig {
+            host: String::new(),
+            ..SmtpConfig::default()
+        };
         let notifier_empty = EmailNotifier::new(config);
         // We can't easily run async here without a runtime, but we verify struct creation works.
         let _ = notifier_empty;

@@ -36,8 +36,10 @@ impl FpClassifier {
     #[must_use]
     pub fn classify(rule: &SigmaRule) -> FpClassification {
         match rule.status {
-            RuleStatus::Deprecated | RuleStatus::Unsupported => FpClassification::Experimental,
-            RuleStatus::Experimental | RuleStatus::Test => FpClassification::Experimental,
+            RuleStatus::Deprecated
+            | RuleStatus::Unsupported
+            | RuleStatus::Experimental
+            | RuleStatus::Test => FpClassification::Experimental,
             RuleStatus::Stable => classify_stable(rule),
         }
     }
@@ -62,9 +64,7 @@ fn classify_stable(rule: &SigmaRule) -> FpClassification {
 #[allow(clippy::expect_used, clippy::unwrap_used)]
 mod tests {
     use super::*;
-    use crate::sigma::ast::{
-        CmpOp, ConditionExpr, Detection, FieldFilterGroup, LogSource, RuleStatus, Selection,
-    };
+    use crate::sigma::ast::{ConditionExpr, Detection, LogSource, RuleStatus};
     use std::collections::HashMap;
     use uuid::Uuid;
 

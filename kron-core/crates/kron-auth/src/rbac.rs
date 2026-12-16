@@ -98,7 +98,7 @@ pub enum Resource {
     Compliance,
     /// Collection agents registered to the tenant.
     Agents,
-    /// Tenant records (MSSP portal — super_admin only for write).
+    /// Tenant records (MSSP portal — `super_admin` only for write).
     Tenants,
 }
 

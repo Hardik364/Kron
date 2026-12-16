@@ -4,7 +4,7 @@
 //! as tokio tasks within a single process. Designed for nodes with 8 GB RAM,
 //! up to 50 monitored endpoints, and up to 1 K events per second.
 //!
-//! Storage: DuckDB (embedded, no ClickHouse required).
+//! Storage: `DuckDB` (embedded, no `ClickHouse` required).
 //! Message bus: embedded disk-backed WAL (no Redpanda required).
 //!
 //! # Usage

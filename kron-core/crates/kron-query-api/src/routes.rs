@@ -38,7 +38,6 @@ use crate::{
         alerts::{acknowledge_alert, get_alert, list_alerts, update_alert},
         assets::{get_asset, list_assets},
         auth::{login, logout, refresh},
-
         events::{get_event, list_events, query_events},
         health::{health, readiness, version},
         rules::{create_rule, delete_rule, import_sigma, list_rules, update_rule},
@@ -127,7 +126,6 @@ pub fn build_router(state: AppState) -> Router {
         .route("/tenants/:tenant_id/config", put(update_tenant_config))
         .route("/tenants/:tenant_id", delete(offboard_tenant))
         // Compliance (Standard/Enterprise only — compiled in with `standard` feature)
-
         // WebSocket streams
         .route("/ws/alerts", get(ws_alerts))
         .route("/ws/events", get(ws_events));

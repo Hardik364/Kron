@@ -55,7 +55,7 @@ impl Table {
     pub fn print(&self) {
         // Compute column widths.
         let ncols = self.headers.len();
-        let mut widths: Vec<usize> = self.headers.iter().map(|h| h.len()).collect();
+        let mut widths: Vec<usize> = self.headers.iter().map(std::string::String::len).collect();
 
         for row in &self.rows {
             for (i, cell) in row.iter().enumerate() {

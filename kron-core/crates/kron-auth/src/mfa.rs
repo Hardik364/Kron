@@ -133,7 +133,7 @@ mod tests {
     fn test_totp_service_when_generate_secret_then_valid_base32() {
         let secret = TotpService::generate_secret();
         // A valid base32 string should be non-empty and only contain valid chars.
-        assert!(!secret.is_empty());
+        assert_ne!(secret, "");
         // Verify it can be decoded by building a TOTP from it.
         let result = build_totp_bare(&secret);
         assert!(

@@ -13,8 +13,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
 use argon2::password_hash::SaltString;
+use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
 use rand_core::OsRng;
 use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
@@ -72,12 +72,11 @@ impl UserStore {
         let file_path = data_dir.join("users.json");
 
         let db = if file_path.exists() {
-            let raw = tokio::fs::read_to_string(&file_path).await.map_err(|e| {
-                KronError::Storage(format!("failed to read users.json: {e}"))
-            })?;
-            serde_json::from_str::<UserDb>(&raw).map_err(|e| {
-                KronError::Storage(format!("failed to parse users.json: {e}"))
-            })?
+            let raw = tokio::fs::read_to_string(&file_path)
+                .await
+                .map_err(|e| KronError::Storage(format!("failed to read users.json: {e}")))?;
+            serde_json::from_str::<UserDb>(&raw)
+                .map_err(|e| KronError::Storage(format!("failed to parse users.json: {e}")))?
         } else {
             UserDb::default()
         };
@@ -136,7 +135,9 @@ impl UserStore {
 
         let mut db = self.state.write().await;
         if db.users.contains_key(&email_lower) {
-            return Err(KronError::Auth(format!("email already registered: {email}")));
+            return Err(KronError::Auth(format!(
+                "email already registered: {email}"
+            )));
         }
 
         let user = KronUser {
@@ -152,7 +153,7 @@ impl UserStore {
         };
 
         db.users.insert(email_lower, user);
-        persist(&self.file_path, &*db).await
+        persist(&self.file_path, &db).await
     }
 
     /// Verifies a plaintext password against the stored Argon2id hash.
@@ -186,7 +187,7 @@ impl UserStore {
             KronError::Storage(format!("user not found for last_login update: {email}"))
         })?;
         user.last_login_at = Some(chrono::Utc::now().to_rfc3339());
-        persist(&self.file_path, &*db).await
+        persist(&self.file_path, &db).await
     }
 
     /// Returns the total number of registered users.
@@ -206,7 +207,7 @@ impl UserStore {
             KronError::Storage(format!("user not found for MFA enrollment: {email}"))
         })?;
         user.mfa_secret = Some(secret.to_owned());
-        persist(&self.file_path, &*db).await
+        persist(&self.file_path, &db).await
     }
 }
 
@@ -254,12 +255,12 @@ async fn persist(path: &Path, db: &UserDb) -> Result<(), KronError> {
         .map_err(|e| KronError::Storage(format!("failed to serialize users: {e}")))?;
 
     let tmp = path.with_extension("json.tmp");
-    tokio::fs::write(&tmp, &json).await.map_err(|e| {
-        KronError::Storage(format!("failed to write users.json.tmp: {e}"))
-    })?;
-    tokio::fs::rename(&tmp, path).await.map_err(|e| {
-        KronError::Storage(format!("failed to rename users.json.tmp: {e}"))
-    })
+    tokio::fs::write(&tmp, &json)
+        .await
+        .map_err(|e| KronError::Storage(format!("failed to write users.json.tmp: {e}")))?;
+    tokio::fs::rename(&tmp, path)
+        .await
+        .map_err(|e| KronError::Storage(format!("failed to rename users.json.tmp: {e}")))
 }
 
 #[cfg(test)]
@@ -277,14 +278,24 @@ mod tests {
     #[tokio::test]
     async fn test_user_store_when_empty_then_get_by_email_returns_none() {
         let (store, _dir) = tmp_store().await;
-        assert!(store.get_by_email("nobody@kron.local").await.unwrap().is_none());
+        assert!(store
+            .get_by_email("nobody@kron.local")
+            .await
+            .unwrap()
+            .is_none());
     }
 
     #[tokio::test]
     async fn test_user_store_when_user_created_then_get_by_email_returns_user() {
         let (store, _dir) = tmp_store().await;
         store
-            .create("uid-1", "alice@kron.local", "password123!", "analyst", "tenant-1")
+            .create(
+                "uid-1",
+                "alice@kron.local",
+                "password123!",
+                "analyst",
+                "tenant-1",
+            )
             .await
             .unwrap();
         let user = store.get_by_email("alice@kron.local").await.unwrap();
@@ -299,7 +310,10 @@ mod tests {
             .create("uid-2", "bob@kron.local", "s3cr3t!", "admin", "tenant-1")
             .await
             .unwrap();
-        assert!(store.verify_password("bob@kron.local", "s3cr3t!").await.unwrap());
+        assert!(store
+            .verify_password("bob@kron.local", "s3cr3t!")
+            .await
+            .unwrap());
     }
 
     #[tokio::test]
@@ -309,7 +323,10 @@ mod tests {
             .create("uid-3", "carol@kron.local", "right!", "viewer", "tenant-1")
             .await
             .unwrap();
-        assert!(!store.verify_password("carol@kron.local", "wrong!").await.unwrap());
+        assert!(!store
+            .verify_password("carol@kron.local", "wrong!")
+            .await
+            .unwrap());
     }
 
     #[tokio::test]
@@ -319,7 +336,9 @@ mod tests {
             .create("uid-4", "dup@kron.local", "pass", "viewer", "t1")
             .await
             .unwrap();
-        let result = store.create("uid-5", "dup@kron.local", "pass2", "admin", "t1").await;
+        let result = store
+            .create("uid-5", "dup@kron.local", "pass2", "admin", "t1")
+            .await;
         assert!(result.is_err());
     }
 
@@ -330,6 +349,10 @@ mod tests {
             .create("uid-6", "Eve@kron.local", "pass", "analyst", "t1")
             .await
             .unwrap();
-        assert!(store.get_by_email("EVE@KRON.LOCAL").await.unwrap().is_some());
+        assert!(store
+            .get_by_email("EVE@KRON.LOCAL")
+            .await
+            .unwrap()
+            .is_some());
     }
 }

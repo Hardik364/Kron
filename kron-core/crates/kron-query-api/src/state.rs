@@ -9,8 +9,8 @@
 //! `tenant_id` is **never** stored here. It is extracted from the validated
 //! JWT on every request and lives only in [`crate::middleware::AuthUser`].
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 
 use jsonwebtoken::{DecodingKey, EncodingKey};
 use kron_types::KronConfig;
@@ -169,18 +169,19 @@ pub type WsConnCounts = Arc<dashmap::DashMap<String, Arc<AtomicUsize>>>;
 
 /// Increments the WebSocket connection count for `tenant_id`.
 ///
-/// Returns `Err(())` if the limit would be exceeded and the connection
+/// Returns `None` if the limit would be exceeded and the connection
 /// should be rejected.
 ///
 /// # Arguments
 /// * `counts`     — the shared connection-count map from [`AppState`]
 /// * `tenant_id`  — the tenant whose limit is being checked
 /// * `max`        — maximum concurrent connections allowed per tenant
+#[must_use = "dropping the counter leaks a connection slot; pass it to ws_conn_release"]
 pub fn ws_conn_acquire(
     counts: &WsConnCounts,
     tenant_id: &str,
     max: usize,
-) -> Result<Arc<AtomicUsize>, ()> {
+) -> Option<Arc<AtomicUsize>> {
     let counter = counts
         .entry(tenant_id.to_owned())
         .or_insert_with(|| Arc::new(AtomicUsize::new(0)))
@@ -190,7 +191,7 @@ pub fn ws_conn_acquire(
     let mut current = counter.load(Ordering::Relaxed);
     loop {
         if current >= max {
-            return Err(());
+            return None;
         }
         match counter.compare_exchange_weak(
             current,
@@ -198,7 +199,7 @@ pub fn ws_conn_acquire(
             Ordering::AcqRel,
             Ordering::Relaxed,
         ) {
-            Ok(_) => return Ok(counter),
+            Ok(_) => return Some(counter),
             Err(actual) => current = actual,
         }
     }
@@ -209,9 +210,13 @@ pub fn ws_conn_acquire(
 /// Call this when a WebSocket connection closes.
 pub fn ws_conn_release(counter: &AtomicUsize) {
     // Saturating sub guards against underflow in case of bugs.
-    counter.fetch_update(Ordering::AcqRel, Ordering::Relaxed, |v| {
-        Some(v.saturating_sub(1))
-    }).ok();
+    // fetch_update is deprecated in favour of try_update, which needs Rust 1.95 (MSRV is 1.75).
+    #[allow(deprecated)]
+    counter
+        .fetch_update(Ordering::AcqRel, Ordering::Relaxed, |v| {
+            Some(v.saturating_sub(1))
+        })
+        .ok();
 }
 
 /// Shared application state for all Axum handlers.
@@ -226,7 +231,7 @@ pub fn ws_conn_release(counter: &AtomicUsize) {
 /// process restarts. Formerly in-memory only guards have been removed.
 #[derive(Clone)]
 pub struct AppState {
-    /// Unified storage backend (ClickHouse or DuckDB depending on tier).
+    /// Unified storage backend (`ClickHouse` or `DuckDB` depending on tier).
     /// Also holds `users`, `revoked_tokens`, `login_attempts`, and `assets` stores.
     pub storage: Arc<kron_storage::AdaptiveStorage>,
     /// Message bus producer for publishing events from API handlers.

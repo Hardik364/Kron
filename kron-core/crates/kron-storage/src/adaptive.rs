@@ -4,8 +4,8 @@
 //! either `DuckDB` or `ClickHouse` based on the deployment mode.
 //!
 //! `ClickHouse` support is compiled in only when the `clickhouse-backend`
-//! Cargo feature is enabled. Nano builds (DuckDB only) never activate that
-//! feature and therefore never link the ClickHouse client.
+//! Cargo feature is enabled. Nano builds (`DuckDB` only) never activate that
+//! feature and therefore never link the `ClickHouse` client.
 //!
 //! # Feature gates
 //!
@@ -131,19 +131,23 @@ impl AdaptiveStorage {
         };
 
         // All platform-level JSON stores share the same data directory.
-        let data_dir = config.duckdb.path.parent().unwrap_or(std::path::Path::new("."));
+        let data_dir = config
+            .duckdb
+            .path
+            .parent()
+            .unwrap_or(std::path::Path::new("."));
 
-        let tenant_store = TenantStore::open(data_dir).await.map_err(|e| {
-            KronError::Storage(format!("failed to open tenant registry: {e}"))
-        })?;
+        let tenant_store = TenantStore::open(data_dir)
+            .await
+            .map_err(|e| KronError::Storage(format!("failed to open tenant registry: {e}")))?;
 
-        let user_store = UserStore::open(data_dir).await.map_err(|e| {
-            KronError::Storage(format!("failed to open user registry: {e}"))
-        })?;
+        let user_store = UserStore::open(data_dir)
+            .await
+            .map_err(|e| KronError::Storage(format!("failed to open user registry: {e}")))?;
 
-        let revoked_tokens = RevokedTokenStore::open(data_dir).await.map_err(|e| {
-            KronError::Storage(format!("failed to open revoked-token store: {e}"))
-        })?;
+        let revoked_tokens = RevokedTokenStore::open(data_dir)
+            .await
+            .map_err(|e| KronError::Storage(format!("failed to open revoked-token store: {e}")))?;
 
         let login_attempts = LoginAttemptsStore::open(
             data_dir,
@@ -153,9 +157,9 @@ impl AdaptiveStorage {
         .await
         .map_err(|e| KronError::Storage(format!("failed to open login-attempts store: {e}")))?;
 
-        let assets = AssetStore::open(data_dir).await.map_err(|e| {
-            KronError::Storage(format!("failed to open asset store: {e}"))
-        })?;
+        let assets = AssetStore::open(data_dir)
+            .await
+            .map_err(|e| KronError::Storage(format!("failed to open asset store: {e}")))?;
 
         Ok(Self {
             backend,
@@ -169,9 +173,9 @@ impl AdaptiveStorage {
 }
 
 impl AdaptiveStorage {
-    /// Archives DuckDB events older than `retention_days` to Parquet files under `archive_dir`.
+    /// Archives `DuckDB` events older than `retention_days` to Parquet files under `archive_dir`.
     ///
-    /// No-op on ClickHouse tiers (ClickHouse manages its own TTL and tiered storage).
+    /// No-op on `ClickHouse` tiers (`ClickHouse` manages its own TTL and tiered storage).
     ///
     /// # Errors
     ///
@@ -317,7 +321,6 @@ impl StorageEngine for AdaptiveStorage {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
 
     #[tokio::test]
     async fn test_adaptive_storage_duckdb() {

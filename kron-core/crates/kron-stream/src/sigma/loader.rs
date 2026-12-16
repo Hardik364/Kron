@@ -140,7 +140,7 @@ fn collect_recursive(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), StreamErr
 fn is_yaml_file(path: &Path) -> bool {
     matches!(
         path.extension().and_then(|e| e.to_str()),
-        Some("yml") | Some("yaml")
+        Some("yml" | "yaml")
     )
 }
 

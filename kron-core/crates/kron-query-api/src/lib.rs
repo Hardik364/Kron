@@ -106,8 +106,7 @@ pub async fn run(
         let interval_hours = config.duckdb.cold_archive_interval_hours;
 
         tokio::spawn(async move {
-            let mut tick =
-                tokio::time::interval(Duration::from_secs(interval_hours * 3600));
+            let mut tick = tokio::time::interval(Duration::from_secs(interval_hours * 3600));
             loop {
                 tick.tick().await;
                 match storage_arc

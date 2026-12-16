@@ -297,7 +297,7 @@ mod tests {
         let dir = std::env::temp_dir().join("kron_ai_test_empty");
         let registry = ModelRegistry::new(dir);
         let loaded = registry.load_all().await;
-        assert!(loaded.is_empty());
+        assert_eq!(loaded, Vec::<String>::new());
     }
 
     #[tokio::test]

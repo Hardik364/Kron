@@ -55,6 +55,39 @@ struct sock {
     struct sock_common __sk_common;
 } __attribute__((preserve_access_index));
 
+/* ── BPF map types (UAPI enum bpf_map_type; the values are fixed kernel ABI) ── */
+
+enum bpf_map_type {
+    BPF_MAP_TYPE_PERCPU_ARRAY = 6,
+    BPF_MAP_TYPE_RINGBUF = 27,
+};
+
+/* ── x86-64 register frame; PT_REGS_PARM*() reads these in kprobes ──── */
+
+struct pt_regs {
+    unsigned long r15;
+    unsigned long r14;
+    unsigned long r13;
+    unsigned long r12;
+    unsigned long bp;
+    unsigned long bx;
+    unsigned long r11;
+    unsigned long r10;
+    unsigned long r9;
+    unsigned long r8;
+    unsigned long ax;
+    unsigned long cx;
+    unsigned long dx;
+    unsigned long si;
+    unsigned long di;
+    unsigned long orig_ax;
+    unsigned long ip;
+    unsigned long cs;
+    unsigned long flags;
+    unsigned long sp;
+    unsigned long ss;
+} __attribute__((preserve_access_index));
+
 /* ── tracepoint context structs ──────────────────────────────────────── */
 
 struct trace_event_raw_sys_enter {

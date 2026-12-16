@@ -115,7 +115,7 @@ pub async fn list_alerts(
     let limit = params.limit.unwrap_or(50).min(1_000);
     let offset = params.offset.unwrap_or(0);
 
-    let ctx = TenantContext::new(user.tenant_id, &user.user_id, &user.role.to_string());
+    let ctx = TenantContext::new(user.tenant_id, &user.user_id, user.role.to_string());
     let t0 = Instant::now();
 
     let alerts = state
@@ -131,7 +131,7 @@ pub async fn list_alerts(
             ApiError::Internal("alert query failed".to_owned())
         })?;
 
-    let query_ms = t0.elapsed().as_millis() as u64;
+    let query_ms = u64::try_from(t0.elapsed().as_millis()).unwrap_or(u64::MAX);
 
     // Apply in-memory filtering on status and severity (storage layer does not
     // yet support these predicates — they will be pushed down in Phase 3).
@@ -190,7 +190,7 @@ pub async fn get_alert(
         ));
     }
 
-    let ctx = TenantContext::new(user.tenant_id, &user.user_id, &user.role.to_string());
+    let ctx = TenantContext::new(user.tenant_id, &user.user_id, user.role.to_string());
 
     let alert = state
         .storage
@@ -244,7 +244,7 @@ pub async fn update_alert(
         ));
     }
 
-    let ctx = TenantContext::new(user.tenant_id, &user.user_id, &user.role.to_string());
+    let ctx = TenantContext::new(user.tenant_id, &user.user_id, user.role.to_string());
 
     let mut alert = state
         .storage
@@ -339,7 +339,7 @@ pub async fn acknowledge_alert(
         ));
     }
 
-    let ctx = TenantContext::new(user.tenant_id, &user.user_id, &user.role.to_string());
+    let ctx = TenantContext::new(user.tenant_id, &user.user_id, user.role.to_string());
 
     let mut alert = state
         .storage

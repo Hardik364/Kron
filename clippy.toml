@@ -1,0 +1,10 @@
+# Clippy settings for every crate in the repo: clippy looks for this file in each
+# crate's directory and then its parents. Lint levels live in [workspace.lints].
+
+# Tests may unwrap, expect and panic: a failing test should fail loudly.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+
+# Security terms the docs use as plain words, on top of clippy's default list ("..").
+doc-valid-idents = ["DoS", "DDoS", "IoT", ".."]

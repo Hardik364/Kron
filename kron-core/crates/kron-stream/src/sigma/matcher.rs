@@ -94,41 +94,39 @@ fn evaluate_group(group: &FieldFilterGroup, event: &KronEvent) -> bool {
 
 /// Evaluates a single [`FieldFilter`] against a [`KronEvent`].
 fn evaluate_filter(filter: &FieldFilter, event: &KronEvent) -> bool {
-    let field_val = resolve_field(event, &filter.field);
+    let resolved = resolve_field(event, &filter.field);
+    let field_val = resolved.as_ref();
 
     match &filter.modifier {
-        FieldModifier::Exact => filter.values.iter().any(|v| exact_match(&field_val, v)),
-        FieldModifier::Contains => filter.values.iter().any(|v| contains_match(&field_val, v)),
-        FieldModifier::ContainsAll => filter.values.iter().all(|v| contains_match(&field_val, v)),
-        FieldModifier::All => filter.values.iter().all(|v| exact_match(&field_val, v)),
-        FieldModifier::StartsWith => filter
-            .values
-            .iter()
-            .any(|v| startswith_match(&field_val, v)),
-        FieldModifier::EndsWith => filter.values.iter().any(|v| endswith_match(&field_val, v)),
-        FieldModifier::Re => filter.values.iter().any(|v| regex_match(&field_val, v)),
-        FieldModifier::Cidr => filter.values.iter().any(|v| cidr_match(&field_val, v)),
+        FieldModifier::Exact => filter.values.iter().any(|v| exact_match(field_val, v)),
+        FieldModifier::Contains => filter.values.iter().any(|v| contains_match(field_val, v)),
+        FieldModifier::ContainsAll => filter.values.iter().all(|v| contains_match(field_val, v)),
+        FieldModifier::All => filter.values.iter().all(|v| exact_match(field_val, v)),
+        FieldModifier::StartsWith => filter.values.iter().any(|v| startswith_match(field_val, v)),
+        FieldModifier::EndsWith => filter.values.iter().any(|v| endswith_match(field_val, v)),
+        FieldModifier::Re => filter.values.iter().any(|v| regex_match(field_val, v)),
+        FieldModifier::Cidr => filter.values.iter().any(|v| cidr_match(field_val, v)),
         FieldModifier::Gt => filter
             .values
             .iter()
-            .any(|v| numeric_cmp(&field_val, v, &CmpOp::Gt)),
+            .any(|v| numeric_cmp(field_val, v, &CmpOp::Gt)),
         FieldModifier::Gte => filter
             .values
             .iter()
-            .any(|v| numeric_cmp(&field_val, v, &CmpOp::Gte)),
+            .any(|v| numeric_cmp(field_val, v, &CmpOp::Gte)),
         FieldModifier::Lt => filter
             .values
             .iter()
-            .any(|v| numeric_cmp(&field_val, v, &CmpOp::Lt)),
+            .any(|v| numeric_cmp(field_val, v, &CmpOp::Lt)),
         FieldModifier::Lte => filter
             .values
             .iter()
-            .any(|v| numeric_cmp(&field_val, v, &CmpOp::Lte)),
+            .any(|v| numeric_cmp(field_val, v, &CmpOp::Lte)),
     }
 }
 
 /// Case-insensitive exact match, also handles null comparison.
-fn exact_match(field: &Option<FieldValue>, value: &FilterValue) -> bool {
+fn exact_match(field: Option<&FieldValue>, value: &FilterValue) -> bool {
     match (field, value) {
         (None, FilterValue::Null) => true,
         (Some(FieldValue::Str(s)), FilterValue::Text(t)) => sigma_pattern_match(s, t),
@@ -140,7 +138,7 @@ fn exact_match(field: &Option<FieldValue>, value: &FilterValue) -> bool {
 }
 
 /// Case-insensitive substring match.
-fn contains_match(field: &Option<FieldValue>, value: &FilterValue) -> bool {
+fn contains_match(field: Option<&FieldValue>, value: &FilterValue) -> bool {
     match (field, value) {
         (Some(FieldValue::Str(s)), FilterValue::Text(t)) => {
             s.to_lowercase().contains(&t.to_lowercase())
@@ -150,7 +148,7 @@ fn contains_match(field: &Option<FieldValue>, value: &FilterValue) -> bool {
 }
 
 /// Case-insensitive prefix match.
-fn startswith_match(field: &Option<FieldValue>, value: &FilterValue) -> bool {
+fn startswith_match(field: Option<&FieldValue>, value: &FilterValue) -> bool {
     match (field, value) {
         (Some(FieldValue::Str(s)), FilterValue::Text(t)) => {
             s.to_lowercase().starts_with(&t.to_lowercase())
@@ -160,7 +158,7 @@ fn startswith_match(field: &Option<FieldValue>, value: &FilterValue) -> bool {
 }
 
 /// Case-insensitive suffix match.
-fn endswith_match(field: &Option<FieldValue>, value: &FilterValue) -> bool {
+fn endswith_match(field: Option<&FieldValue>, value: &FilterValue) -> bool {
     match (field, value) {
         (Some(FieldValue::Str(s)), FilterValue::Text(t)) => {
             s.to_lowercase().ends_with(&t.to_lowercase())
@@ -170,7 +168,7 @@ fn endswith_match(field: &Option<FieldValue>, value: &FilterValue) -> bool {
 }
 
 /// Regex match — uses thread-local cache to avoid recompiling per event.
-fn regex_match(field: &Option<FieldValue>, value: &FilterValue) -> bool {
+fn regex_match(field: Option<&FieldValue>, value: &FilterValue) -> bool {
     match (field, value) {
         (Some(FieldValue::Str(s)), FilterValue::Text(pattern)) => {
             cached_regex(pattern).is_some_and(|re| re.is_match(s))
@@ -183,7 +181,7 @@ fn regex_match(field: &Option<FieldValue>, value: &FilterValue) -> bool {
 ///
 /// Parses the field value as an IPv4 address and checks whether it falls
 /// within the CIDR range specified in the filter value.
-fn cidr_match(field: &Option<FieldValue>, value: &FilterValue) -> bool {
+fn cidr_match(field: Option<&FieldValue>, value: &FilterValue) -> bool {
     let (ip_str, cidr_str) = match (field, value) {
         (Some(FieldValue::Str(s)), FilterValue::Text(c)) => (s.as_str(), c.as_str()),
         _ => return false,
@@ -226,7 +224,7 @@ fn parse_cidr_contains(cidr_str: &str, ip: Ipv4Addr) -> bool {
 }
 
 /// Numeric comparison between a field value and a filter value.
-fn numeric_cmp(field: &Option<FieldValue>, value: &FilterValue, op: &CmpOp) -> bool {
+fn numeric_cmp(field: Option<&FieldValue>, value: &FilterValue, op: &CmpOp) -> bool {
     let (field_int, value_int) = match (field, value) {
         (Some(FieldValue::Int(f)), FilterValue::Int(v)) => (*f, *v),
         (Some(FieldValue::Str(s)), FilterValue::Int(v)) => {
@@ -315,9 +313,10 @@ fn glob_to_regex(pattern: &str) -> Regex {
     re_str.push('$');
 
     Regex::new(&re_str).unwrap_or_else(|_| {
-        // Compile a never-matching regex as a safe fallback.
-        Regex::new("(?!x)x").unwrap_or_else(|_| {
-            // This is unreachable — "(?!x)x" is always valid.
+        // Fall back to a regex that never matches: no position is both a word boundary
+        // and not one. (The regex crate has no look-around, so "(?!x)x" would not compile.)
+        Regex::new(r"\b\B").unwrap_or_else(|_| {
+            // Unreachable: the invalid_regex lint checks this literal at compile time.
             unreachable!("fallback regex must always compile")
         })
     })

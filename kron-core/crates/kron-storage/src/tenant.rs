@@ -33,7 +33,7 @@ pub struct TenantRecord {
     pub name: String,
     /// Primary contact email for compliance reports.
     pub contact_email: String,
-    /// WhatsApp number in E.164 format for P1/P2 alerts, if configured.
+    /// `WhatsApp` number in E.164 format for P1/P2 alerts, if configured.
     pub whatsapp_number: Option<String>,
     /// Compliance frameworks enabled: `["cert_in", "dpdp", "rbi", "sebi"]`.
     pub compliance_frameworks: Vec<String>,
@@ -75,18 +75,17 @@ impl TenantStore {
         let file_path = data_dir.join("tenants.json");
 
         let db = if file_path.exists() {
-            let raw = tokio::fs::read_to_string(&file_path).await.map_err(|e| {
-                KronError::Storage(format!("failed to read tenants.json: {e}"))
-            })?;
-            serde_json::from_str::<TenantDb>(&raw).map_err(|e| {
-                KronError::Storage(format!("tenants.json is corrupt: {e}"))
-            })?
+            let raw = tokio::fs::read_to_string(&file_path)
+                .await
+                .map_err(|e| KronError::Storage(format!("failed to read tenants.json: {e}")))?;
+            serde_json::from_str::<TenantDb>(&raw)
+                .map_err(|e| KronError::Storage(format!("tenants.json is corrupt: {e}")))?
         } else {
             // Ensure parent directory exists.
             if let Some(parent) = file_path.parent() {
-                tokio::fs::create_dir_all(parent).await.map_err(|e| {
-                    KronError::Storage(format!("failed to create data_dir: {e}"))
-                })?;
+                tokio::fs::create_dir_all(parent)
+                    .await
+                    .map_err(|e| KronError::Storage(format!("failed to create data_dir: {e}")))?;
             }
             TenantDb::default()
         };
@@ -152,9 +151,8 @@ impl TenantStore {
     ) -> Result<Option<TenantRecord>, KronError> {
         let mut db = self.state.write().await;
 
-        let record = match db.tenants.get_mut(tenant_id) {
-            Some(r) => r,
-            None => return Ok(None),
+        let Some(record) = db.tenants.get_mut(tenant_id) else {
+            return Ok(None);
         };
 
         if let Some(wn) = whatsapp_number {
@@ -198,7 +196,7 @@ impl TenantStore {
             )));
         }
 
-        record.status = "offboarded".to_owned();
+        "offboarded".clone_into(&mut record.status);
         self.flush(&db).await
     }
 
@@ -207,25 +205,25 @@ impl TenantStore {
         let db = self.state.read().await;
         db.tenants
             .get(tenant_id)
-            .map(|r| r.status == "active")
-            .unwrap_or(false)
+            .is_some_and(|r| r.status == "active")
     }
 
     /// Atomically writes the in-memory state to disk.
     ///
     /// Writes to a `.tmp` file then renames for atomicity.
     async fn flush(&self, db: &TenantDb) -> Result<(), KronError> {
-        let json = serde_json::to_string_pretty(db).map_err(|e| {
-            KronError::Storage(format!("failed to serialize tenants: {e}"))
-        })?;
+        let json = serde_json::to_string_pretty(db)
+            .map_err(|e| KronError::Storage(format!("failed to serialize tenants: {e}")))?;
 
         let tmp_path = self.file_path.with_extension("json.tmp");
-        tokio::fs::write(&tmp_path, &json).await.map_err(|e| {
-            KronError::Storage(format!("failed to write tenants.tmp: {e}"))
-        })?;
-        tokio::fs::rename(&tmp_path, &self.file_path).await.map_err(|e| {
-            KronError::Storage(format!("failed to rename tenants.tmp → tenants.json: {e}"))
-        })?;
+        tokio::fs::write(&tmp_path, &json)
+            .await
+            .map_err(|e| KronError::Storage(format!("failed to write tenants.tmp: {e}")))?;
+        tokio::fs::rename(&tmp_path, &self.file_path)
+            .await
+            .map_err(|e| {
+                KronError::Storage(format!("failed to rename tenants.tmp → tenants.json: {e}"))
+            })?;
 
         Ok(())
     }

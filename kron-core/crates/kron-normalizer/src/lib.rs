@@ -37,7 +37,7 @@ use crate::pipeline::Pipeline;
 
 /// Runs the normalizer service until the given shutdown handle fires.
 ///
-/// Builds all subsystems (GeoIP, asset cache, storage, bus, pipeline) and
+/// Builds all subsystems (`GeoIP`, asset cache, storage, bus, pipeline) and
 /// runs the consumer loop.
 ///
 /// # Errors
@@ -80,15 +80,13 @@ fn start_metrics_exporter(addr: &str) -> Result<(), NormalizerError> {
     if addr.is_empty() {
         return Ok(());
     }
-    let addr_parsed: std::net::SocketAddr = addr.parse().map_err(|e| {
-        NormalizerError::Config(format!("invalid metrics_addr '{addr}': {e}"))
-    })?;
+    let addr_parsed: std::net::SocketAddr = addr
+        .parse()
+        .map_err(|e| NormalizerError::Config(format!("invalid metrics_addr '{addr}': {e}")))?;
     metrics_exporter_prometheus::PrometheusBuilder::new()
         .with_http_listener(addr_parsed)
         .install()
-        .map_err(|e| {
-            NormalizerError::Config(format!("cannot start Prometheus exporter: {e}"))
-        })?;
+        .map_err(|e| NormalizerError::Config(format!("cannot start Prometheus exporter: {e}")))?;
     tracing::info!(bind_addr = %addr, "Prometheus metrics exporter started");
     Ok(())
 }

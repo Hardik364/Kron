@@ -49,7 +49,7 @@ impl Pipeline {
     /// Steps performed:
     /// 1. Deserialize JSON payload → `KronEvent`
     /// 2. Detect format and parse additional fields from `raw`
-    /// 3. Enrich (GeoIP, asset)
+    /// 3. Enrich (`GeoIP`, asset)
     /// 4. Compute dedup fingerprint
     /// 5. Write to storage (best-effort; failure logged, not propagated)
     /// 6. Publish to `kron.enriched.{tenant_id}`
@@ -67,9 +67,8 @@ impl Pipeline {
 
         // Stamp receipt time lag
         let now = Utc::now();
-        let lag_ms = (now - event.ts)
-            .num_milliseconds()
-            .clamp(0, u32::MAX as i64) as u32;
+        // An event stamped in the future (clock skew) counts as no lag.
+        let lag_ms = u32::try_from((now - event.ts).num_milliseconds().max(0)).unwrap_or(u32::MAX);
         event.ts_received = now;
         event.ingest_lag_ms = lag_ms;
 

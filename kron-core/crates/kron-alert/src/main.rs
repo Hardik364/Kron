@@ -1,6 +1,6 @@
 //! `kron-alert` — Alert engine for the KRON SIEM platform.
 //!
-//! Assembles, deduplicates, and delivers alerts to analysts via WhatsApp
+//! Assembles, deduplicates, and delivers alerts to analysts via `WhatsApp`
 //! (primary), SMS (fallback), and email (secondary fallback).
 //!
 //! # Alert pipeline
@@ -9,7 +9,7 @@
 //! 2. Deduplicate: group by `(rule_id + affected_asset + 15-min window)`
 //! 3. Assemble `KronAlert` with evidence event IDs
 //! 4. Generate plain-language EN/HI narrative
-//! 5. Deliver via WhatsApp Business API with fallback to SMS, then email
+//! 5. Deliver via `WhatsApp` Business API with fallback to SMS, then email
 //!
 //! # Notification rate limits
 //!

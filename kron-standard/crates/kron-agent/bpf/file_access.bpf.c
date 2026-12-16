@@ -15,6 +15,7 @@
 
 #include "vmlinux.h"
 #include "kron_types.h"
+#include "kron_helpers.h"
 #include <bpf/bpf_helpers.h>
 #include <bpf/bpf_tracing.h>
 #include <bpf/bpf_core_read.h>
@@ -42,7 +43,7 @@ int kron_file_access(struct trace_event_raw_sys_enter *ctx)
     if (!ev)
         return 0;
 
-    __builtin_memset(ev, 0, sizeof(*ev));
+    kron_zero(ev, sizeof(*ev));
 
     ev->header.kind     = KRON_EVENT_FILE_ACCESS;
     ev->header.ktime_ns = bpf_ktime_get_ns();

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:local_auth/local_auth.dart';
 
+import '../../services/api_service.dart';
 import 'auth_state.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {

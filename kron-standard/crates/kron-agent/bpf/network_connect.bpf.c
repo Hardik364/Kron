@@ -10,6 +10,7 @@
 
 #include "vmlinux.h"
 #include "kron_types.h"
+#include "kron_helpers.h"
 #include <bpf/bpf_helpers.h>
 #include <bpf/bpf_tracing.h>
 #include <bpf/bpf_core_read.h>
@@ -40,7 +41,7 @@ int kron_network_connect(struct pt_regs *ctx)
     if (!ev)
         return 0;
 
-    __builtin_memset(ev, 0, sizeof(*ev));
+    kron_zero(ev, sizeof(*ev));
 
     /* The first argument to tcp_v4_connect is struct sock *sk. */
     struct sock *sk = (struct sock *)PT_REGS_PARM1(ctx);

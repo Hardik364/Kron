@@ -21,6 +21,9 @@
 //!    `kron_agent.bpf.o`.
 //! 3. `llvm-strip` removes DWARF debug sections (reduces binary size, optional).
 
+// A build script reports failure by panicking, so expect and panic are the right tools here.
+#![allow(clippy::expect_used, clippy::panic)]
+
 #[cfg(target_os = "linux")]
 use std::path::PathBuf;
 #[cfg(target_os = "linux")]
@@ -44,13 +47,12 @@ fn compile_ebpf_programs() {
     let programs = ["process_create", "network_connect", "file_access"];
 
     // Check that clang is available.
-    if !command_exists("clang") {
-        panic!(
-            "clang not found on PATH. Install LLVM (apt: clang-14, or brew install llvm) \
-            to compile eBPF programs.\n\
-            On Ubuntu 22.04: sudo apt-get install -y clang llvm"
-        );
-    }
+    assert!(
+        command_exists("clang"),
+        "clang not found on PATH. Install LLVM (apt: clang-14, or brew install llvm) \
+        to compile eBPF programs.\n\
+        On Ubuntu 22.04: sudo apt-get install -y clang llvm"
+    );
 
     let mut object_files: Vec<PathBuf> = Vec::new();
 
@@ -69,6 +71,8 @@ fn compile_ebpf_programs() {
             .arg("-D__TARGET_ARCH_x86")
             // Include the bpf/ directory for headers.
             .arg(format!("-I{}", bpf_dir.display()))
+            // Multiarch kernel headers (asm/types.h) on Debian and Ubuntu.
+            .args(["-I", "/usr/include/x86_64-linux-gnu"])
             // System bpf headers (libbpf-dev on Ubuntu).
             .args(["-I", "/usr/include/bpf"])
             .args(["-I", "/usr/local/include/bpf"])
@@ -80,13 +84,12 @@ fn compile_ebpf_programs() {
             .status()
             .unwrap_or_else(|e| panic!("Failed to run clang: {e}"));
 
-        if !status.success() {
-            panic!(
-                "clang failed to compile {}. Exit code: {:?}",
-                src.display(),
-                status.code()
-            );
-        }
+        assert!(
+            status.success(),
+            "clang failed to compile {}. Exit code: {:?}",
+            src.display(),
+            status.code()
+        );
 
         object_files.push(obj);
     }
@@ -101,9 +104,11 @@ fn compile_ebpf_programs() {
         }
         cmd.arg("-o").arg(&combined);
         let status = cmd.status().expect("llvm-link failed to start");
-        if !status.success() {
-            panic!("llvm-link failed with exit code {:?}", status.code());
-        }
+        assert!(
+            status.success(),
+            "llvm-link failed with exit code {:?}",
+            status.code()
+        );
     } else {
         // Fallback: use the first object file if llvm-link is not available.
         // This only works correctly if there is a single source; in practice
@@ -132,6 +137,5 @@ fn command_exists(cmd: &str) -> bool {
     Command::new("which")
         .arg(cmd)
         .output()
-        .map(|o| o.status.success())
-        .unwrap_or(false)
+        .is_ok_and(|o| o.status.success())
 }

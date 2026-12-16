@@ -159,7 +159,7 @@ pub async fn list_events(
         filter.to_ts = Some(to_ts);
     }
 
-    let ctx = TenantContext::new(user.tenant_id, &user.user_id, &user.role.to_string());
+    let ctx = TenantContext::new(user.tenant_id, &user.user_id, user.role.to_string());
     let t0 = Instant::now();
 
     let events = state
@@ -175,7 +175,7 @@ pub async fn list_events(
             ApiError::Internal("event query failed".to_owned())
         })?;
 
-    let query_ms = t0.elapsed().as_millis() as u64;
+    let query_ms = u64::try_from(t0.elapsed().as_millis()).unwrap_or(u64::MAX);
     let total = events.len() as u64;
     let events_json: Vec<serde_json::Value> = events
         .into_iter()
@@ -216,7 +216,7 @@ pub async fn get_event(
         ));
     }
 
-    let ctx = TenantContext::new(user.tenant_id, &user.user_id, &user.role.to_string());
+    let ctx = TenantContext::new(user.tenant_id, &user.user_id, user.role.to_string());
 
     let event = state
         .storage

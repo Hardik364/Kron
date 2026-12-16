@@ -99,9 +99,7 @@ impl CertInCategory {
                 "Attacks on servers such as Database, Mail and DNS and Network devices \
                  such as Routers"
             }
-            Self::IdentityTheftPhishing => {
-                "Identity Theft, Spoofing and Phishing attacks"
-            }
+            Self::IdentityTheftPhishing => "Identity Theft, Spoofing and Phishing attacks",
             Self::DosAttack => {
                 "Denial of Service (DoS) and Distributed Denial of Service (DDoS) attacks"
             }
@@ -154,15 +152,14 @@ impl std::fmt::Display for CertInCategory {
 /// if the input cannot be mapped.
 ///
 /// # Arguments
-/// * `event_type` — The KRON event_type string or MITRE tactic name.
+/// * `event_type` — The KRON `event_type` string or MITRE tactic name.
 ///
 /// # Errors
 ///
 /// Returns `ComplianceError::UnknownCertInCategory` if no mapping exists.
 pub fn map_event_type(event_type: &str) -> Result<CertInCategory, ComplianceError> {
     let lower = event_type.to_lowercase();
-    let category = if lower.contains("scan") || lower.contains("probe") || lower.contains("recon")
-    {
+    let category = if lower.contains("scan") || lower.contains("probe") || lower.contains("recon") {
         CertInCategory::TargetedScanningProbing
     } else if lower.contains("ransomware")
         || lower.contains("malware")
@@ -182,20 +179,17 @@ pub fn map_event_type(event_type: &str) -> Result<CertInCategory, ComplianceErro
         CertInCategory::DataLeak
     } else if lower.contains("defac") || lower.contains("tamper") {
         CertInCategory::WebsiteDefacement
-    } else if lower.contains("unauth") || lower.contains("privilege") || lower.contains("lateral")
-    {
+    } else if lower.contains("unauth") || lower.contains("privilege") || lower.contains("lateral") {
         CertInCategory::UnauthorisedAccess
     } else if lower.contains("scada") || lower.contains("ot/") || lower.contains("ics") {
         CertInCategory::CriticalInfrastructureAttack
     } else if lower.contains("iot") || lower.contains("embedded") {
         CertInCategory::IotAttack
-    } else if lower.contains("web app") || lower.contains("application") || lower.contains("sqli")
-    {
+    } else if lower.contains("web app") || lower.contains("application") || lower.contains("sqli") {
         CertInCategory::ApplicationAttack
     } else if lower.contains("server") || lower.contains("dns") || lower.contains("mail") {
         CertInCategory::ServerNetworkAttack
-    } else if lower.contains("compromi") || lower.contains("rootkit") || lower.contains("persist")
-    {
+    } else if lower.contains("compromi") || lower.contains("rootkit") || lower.contains("persist") {
         CertInCategory::CriticalSystemCompromise
     } else {
         return Err(ComplianceError::UnknownCertInCategory(

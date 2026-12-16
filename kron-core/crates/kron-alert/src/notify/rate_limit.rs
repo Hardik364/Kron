@@ -81,8 +81,8 @@ mod tests {
     #[test]
     fn test_rate_limiter_when_medium_and_cap_exceeded_then_blocks() {
         let rl = NotificationRateLimiter::new(2);
-        rl.allow("t1", "sms", Severity::Medium);
-        rl.allow("t1", "sms", Severity::Medium);
+        assert!(rl.allow("t1", "sms", Severity::Medium));
+        assert!(rl.allow("t1", "sms", Severity::Medium));
         let result = rl.allow("t1", "sms", Severity::Medium);
         assert!(!result, "should be blocked after cap exhausted");
     }

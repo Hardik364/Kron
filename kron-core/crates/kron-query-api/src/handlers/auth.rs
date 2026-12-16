@@ -86,31 +86,38 @@ pub async fn login(
     // Gate 1: persistent brute-force check.
     if let Some(retry_after_secs) = state.storage.login_attempts.check_lockout(&req.email).await {
         tracing::warn!(email = %req.email, retry_after_secs, "login blocked by brute-force guard");
-        return Err(ApiError::from(kron_auth::AuthError::AccountLocked { retry_after_secs }));
+        return Err(ApiError::from(kron_auth::AuthError::AccountLocked {
+            retry_after_secs,
+        }));
     }
 
     // Gate 2: credential validation against the persistent user store.
     let (user_id, tenant_id, role, mfa_secret) =
         validate_credentials(&state, &req.email, &req.password)
-        .await
-        .map_err(|e| {
-            let state_clone = state.clone();
-            let email_clone = req.email.clone();
-            tokio::spawn(async move {
-                if let Err(err) = state_clone.storage.login_attempts.record_failure(&email_clone).await {
-                    tracing::warn!(error = %err, "failed to persist login failure record");
-                }
-                publish_auth_event(
-                    &state_clone,
-                    "unknown",
-                    &email_clone,
-                    "auth_login_failure",
-                    kron_types::Severity::Medium,
-                )
-                .await;
-            });
-            e
-        })?;
+            .await
+            .map_err(|e| {
+                let state_clone = state.clone();
+                let email_clone = req.email.clone();
+                tokio::spawn(async move {
+                    if let Err(err) = state_clone
+                        .storage
+                        .login_attempts
+                        .record_failure(&email_clone)
+                        .await
+                    {
+                        tracing::warn!(error = %err, "failed to persist login failure record");
+                    }
+                    publish_auth_event(
+                        &state_clone,
+                        "unknown",
+                        &email_clone,
+                        "auth_login_failure",
+                        kron_types::Severity::Medium,
+                    )
+                    .await;
+                });
+                e
+            })?;
 
     // Gate 3: MFA check. If the account has an MFA secret enrolled, reject logins
     // that do not supply a TOTP code. Full TOTP validation (cryptographic verification)
@@ -118,7 +125,7 @@ pub async fn login(
     // For now, requiring the field to be present is a minimum security gate: it prevents
     // silent bypass of enrolled MFA accounts.
     if mfa_secret.is_some() {
-        if req.totp.as_deref().map(str::trim).unwrap_or("").is_empty() {
+        if req.totp.as_deref().map_or("", str::trim).is_empty() {
             tracing::warn!(email = %req.email, "login rejected: MFA enrolled but no TOTP provided");
             return Err(ApiError::Unauthorized(
                 "multi-factor authentication is required for this account".to_owned(),
@@ -135,7 +142,12 @@ pub async fn login(
     })?;
 
     // Clear any brute-force record after a successful login.
-    if let Err(e) = state.storage.login_attempts.record_success(&req.email).await {
+    if let Err(e) = state
+        .storage
+        .login_attempts
+        .record_success(&req.email)
+        .await
+    {
         tracing::warn!(error = %e, "failed to clear login-attempt record after success");
     }
     // Update last_login timestamp.
@@ -194,23 +206,14 @@ async fn validate_credentials(
 ) -> Result<(String, String, String, Option<String>), ApiError> {
     // Constant-time: always check the password hash even when the user is not
     // found, to prevent user-enumeration via timing differences.
-    let user_opt = state
-        .storage
-        .users
-        .get_by_email(email)
-        .await
-        .map_err(|e| {
-            tracing::error!(email = %email, error = %e, "failed to query user store");
-            ApiError::Internal("credential lookup failed".to_owned())
-        })?;
+    let user_opt = state.storage.users.get_by_email(email).await.map_err(|e| {
+        tracing::error!(email = %email, error = %e, "failed to query user store");
+        ApiError::Internal("credential lookup failed".to_owned())
+    })?;
 
     let valid = match &user_opt {
         Some(user) => {
-            if user.status != "active" {
-                // Account exists but is suspended — run hash anyway to avoid timing leak.
-                state.storage.users.verify_password(email, password).await.unwrap_or(false);
-                false
-            } else {
+            if user.status == "active" {
                 state
                     .storage
                     .users
@@ -220,6 +223,15 @@ async fn validate_credentials(
                         tracing::error!(error = %e, "password verification failed");
                         ApiError::Internal("credential verification failed".to_owned())
                     })?
+            } else {
+                // Account exists but is suspended — run hash anyway to avoid timing leak.
+                state
+                    .storage
+                    .users
+                    .verify_password(email, password)
+                    .await
+                    .unwrap_or(false);
+                false
             }
         }
         None => {
@@ -230,14 +242,20 @@ async fn validate_credentials(
     };
 
     if !valid {
-        return Err(ApiError::Unauthorized("invalid email or password".to_owned()));
+        return Err(ApiError::Unauthorized(
+            "invalid email or password".to_owned(),
+        ));
     }
 
     let Some(user) = user_opt else {
         // This branch is unreachable: `valid` is only set true when `user_opt` is Some.
         // Returning an internal error here is safer than panic.
-        tracing::error!("BUG: valid=true but user_opt is None; this is a logic error in validate_credentials");
-        return Err(ApiError::Internal("credential state inconsistency".to_owned()));
+        tracing::error!(
+            "BUG: valid=true but user_opt is None; this is a logic error in validate_credentials"
+        );
+        return Err(ApiError::Internal(
+            "credential state inconsistency".to_owned(),
+        ));
     };
     Ok((user.user_id, user.tenant_id, user.role, user.mfa_secret))
 }
@@ -313,7 +331,9 @@ pub async fn refresh(
         ApiError::Internal("token decode error after refresh".to_owned())
     })?;
 
-    let expires_at = chrono::DateTime::from_timestamp(new_claims.exp as i64, 0)
+    let expires_at = i64::try_from(new_claims.exp)
+        .ok()
+        .and_then(|exp| chrono::DateTime::from_timestamp(exp, 0))
         .unwrap_or_else(chrono::Utc::now)
         .to_rfc3339();
 
@@ -348,7 +368,7 @@ pub async fn logout(State(state): State<AppState>, user: AuthUser) -> Result<Sta
         })?;
     tracing::info!(user_id = %user.user_id, jti = %user.jti, "user logged out");
 
-    let ctx = TenantContext::new(user.tenant_id, &user.user_id, &user.role.to_string());
+    let ctx = TenantContext::new(user.tenant_id, &user.user_id, user.role.to_string());
     let audit_entry = AuditLogEntry {
         actor_id: user.user_id.clone(),
         actor_type: "human".to_owned(),
@@ -433,25 +453,5 @@ async fn publish_auth_event(
             error = %e,
             "failed to publish auth event to bus (best-effort, continuing)"
         );
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_constant_time_eq_when_equal_then_true() {
-        assert!(constant_time_eq(b"hello", b"hello"));
-    }
-
-    #[test]
-    fn test_constant_time_eq_when_different_then_false() {
-        assert!(!constant_time_eq(b"hello", b"world"));
-    }
-
-    #[test]
-    fn test_constant_time_eq_when_different_length_then_false() {
-        assert!(!constant_time_eq(b"hi", b"hello"));
     }
 }

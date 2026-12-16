@@ -13,6 +13,8 @@
 //! - Incident reporting → alerts tagged with MITRE T1486 / T1489 / T1498.
 //! - Data localisation → deployment metadata (always on-premise in India).
 
+use std::fmt::Write as _;
+
 use serde::{Deserialize, Serialize};
 
 /// A privileged access record for the RBI IS audit trail.
@@ -74,8 +76,9 @@ pub fn render_html_section(
     } else {
         "critical"
     };
-    html.push_str(&format!(
-        "<p class=\"{loc_class}\">Storage: {} | Server: {} | India Resident: {} | Cloud Egress: {}</p>\n",
+    let _ = writeln!(
+        html,
+        "<p class=\"{loc_class}\">Storage: {} | Server: {} | India Resident: {} | Cloud Egress: {}</p>",
         html_escape(&localisation.storage_backend),
         html_escape(&localisation.server_hostname),
         if localisation.india_resident { "Yes ✓" } else { "No ✗" },
@@ -84,23 +87,26 @@ pub fn render_html_section(
         } else {
             localisation.cloud_egress.join(", ")
         },
-    ));
+    );
 
     // ── Incident summary ──────────────────────────────────────────────────────
     html.push_str("<h3>Reportable Incidents</h3>\n");
-    html.push_str(&format!(
-        "<p>Total reportable cyber incidents in period: <strong>{incident_count}</strong></p>\n"
-    ));
+    let _ = writeln!(
+        html,
+        "<p>Total reportable cyber incidents in period: <strong>{incident_count}</strong></p>"
+    );
 
     // ── Privileged access trail ───────────────────────────────────────────────
     html.push_str("<h3>Privileged Access Audit Trail</h3>\n");
     if privileged_records.is_empty() {
         html.push_str("<p class=\"ok\">No privileged access events in this period.</p>\n");
     } else {
-        html.push_str("<table>\n<thead><tr>\
+        html.push_str(
+            "<table>\n<thead><tr>\
             <th>Actor</th><th>Action</th><th>Resource</th>\
             <th>Timestamp</th><th>Result</th><th>Source IP</th>\
-            </tr></thead>\n<tbody>\n");
+            </tr></thead>\n<tbody>\n",
+        );
 
         for r in privileged_records {
             let result_class = match r.result.as_str() {
@@ -108,19 +114,17 @@ pub fn render_html_section(
                 "failure" | "denied" => "warn",
                 _ => "",
             };
-            html.push_str(&format!(
+            let _ = writeln!(
+                html,
                 "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td>\
-                 <td class=\"{result_class}\">{}</td><td>{}</td></tr>\n",
+                 <td class=\"{result_class}\">{}</td><td>{}</td></tr>",
                 html_escape(&r.actor_id),
                 html_escape(&r.action),
                 html_escape(&r.resource),
                 html_escape(&r.timestamp),
                 html_escape(&r.result),
-                r.source_ip
-                    .as_deref()
-                    .map(html_escape)
-                    .unwrap_or_default(),
-            ));
+                r.source_ip.as_deref().map(html_escape).unwrap_or_default(),
+            );
         }
         html.push_str("</tbody></table>\n");
     }

@@ -43,12 +43,12 @@ pub fn record_enriched_published() {
     counter!("kron_normalizer_enriched_published_total").increment(1);
 }
 
-/// Records a GeoIP lookup served from the in-process MMDB reader.
+/// Records a `GeoIP` lookup served from the in-process MMDB reader.
 pub fn record_geoip_lookup() {
     counter!("kron_normalizer_geoip_lookups_total").increment(1);
 }
 
-/// Records a GeoIP lookup that returned no result (unknown IP).
+/// Records a `GeoIP` lookup that returned no result (unknown IP).
 pub fn record_geoip_miss() {
     counter!("kron_normalizer_geoip_misses_total").increment(1);
 }

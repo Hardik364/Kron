@@ -77,7 +77,7 @@ impl RevokedTokenStore {
         let mut db = self.state.write().await;
         db.tokens.insert(jti.to_owned(), expires_at_unix);
         tracing::info!(jti = jti, "JWT revoked persistently");
-        persist(&self.file_path, &*db).await
+        persist(&self.file_path, &db).await
     }
 
     /// Returns `true` if the given `jti` has been revoked.
@@ -100,7 +100,7 @@ impl RevokedTokenStore {
         let evicted = before - db.tokens.len();
         if evicted > 0 {
             tracing::debug!(evicted, "Evicted expired revoked tokens");
-            persist(&self.file_path, &*db).await
+            persist(&self.file_path, &db).await
         } else {
             Ok(())
         }
@@ -110,20 +110,19 @@ impl RevokedTokenStore {
 fn unix_now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+        .map_or(0, |d| d.as_secs())
 }
 
 async fn persist(path: &Path, db: &RevokedTokenDb) -> Result<(), KronError> {
     let json = serde_json::to_string_pretty(db)
         .map_err(|e| KronError::Storage(format!("failed to serialize revoked_tokens: {e}")))?;
     let tmp = path.with_extension("json.tmp");
-    tokio::fs::write(&tmp, &json).await.map_err(|e| {
-        KronError::Storage(format!("failed to write revoked_tokens.json.tmp: {e}"))
-    })?;
-    tokio::fs::rename(&tmp, path).await.map_err(|e| {
-        KronError::Storage(format!("failed to rename revoked_tokens.json.tmp: {e}"))
-    })
+    tokio::fs::write(&tmp, &json)
+        .await
+        .map_err(|e| KronError::Storage(format!("failed to write revoked_tokens.json.tmp: {e}")))?;
+    tokio::fs::rename(&tmp, path)
+        .await
+        .map_err(|e| KronError::Storage(format!("failed to rename revoked_tokens.json.tmp: {e}")))
 }
 
 #[cfg(test)]
@@ -156,7 +155,10 @@ mod tests {
         let dir = TempDir::new().unwrap();
         {
             let store = RevokedTokenStore::open(dir.path()).await.unwrap();
-            store.revoke("jti-persist", unix_now() + 3600).await.unwrap();
+            store
+                .revoke("jti-persist", unix_now() + 3600)
+                .await
+                .unwrap();
         }
         let store2 = RevokedTokenStore::open(dir.path()).await.unwrap();
         assert!(store2.is_revoked("jti-persist").await);

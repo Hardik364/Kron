@@ -15,7 +15,7 @@ use std::io::Write as _;
 
 use chrono::Utc;
 use uuid::Uuid;
-use zip::{write::FileOptions, ZipWriter};
+use zip::{write::SimpleFileOptions, ZipWriter};
 
 use crate::{
     error::ComplianceError,
@@ -39,7 +39,7 @@ pub fn build_evidence_package(
     let cursor = std::io::Cursor::new(Vec::<u8>::with_capacity(64 * 1024));
     let mut zip = ZipWriter::new(cursor);
 
-    let options = FileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
 
     // ── report.html ───────────────────────────────────────────────────────────
     zip.start_file("report.html", options)
@@ -155,10 +155,9 @@ mod tests {
         let report = sample_report();
         let (pkg, bytes) = build_evidence_package(&report).unwrap();
         assert_eq!(pkg.report_id, "r-001");
-        assert!(!bytes.is_empty());
         assert_eq!(bytes.len() as u64, pkg.archive_bytes);
         // ZIP magic bytes: PK\x03\x04
-        assert_eq!(&bytes[..2], b"PK");
+        assert!(bytes.starts_with(b"PK\x03\x04"));
     }
 
     #[test]

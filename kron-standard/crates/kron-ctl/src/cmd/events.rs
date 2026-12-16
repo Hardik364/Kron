@@ -79,7 +79,7 @@ pub async fn run_query(config: &CtlConfig, args: QueryArgs) -> Result<(), CtlErr
             e.hostname.clone().unwrap_or_default(),
             e.src_ip
                 .as_ref()
-                .map(|ip| ip.to_string())
+                .map(ToString::to_string)
                 .unwrap_or_default(),
             e.user_name.clone().unwrap_or_default(),
             e.process_name.clone().unwrap_or_default(),
@@ -138,8 +138,7 @@ pub async fn run_tail(config: &CtlConfig, args: TailArgs) -> Result<(), CtlError
                             e.hostname.as_deref().unwrap_or("-"),
                             e.src_ip
                                 .as_ref()
-                                .map(|ip| ip.to_string())
-                                .unwrap_or_else(|| "-".to_owned()),
+                                .map_or_else(|| "-".to_owned(), ToString::to_string),
                         );
                     }
                 }

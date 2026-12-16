@@ -10,6 +10,8 @@
 //! - Personal data access trail → `audit_log` rows where `resource_type = 'personal_data'`.
 //! - Breach detection → alerts tagged with CERT-In Category 11 (data breach).
 
+use std::fmt::Write as _;
+
 use serde::{Deserialize, Serialize};
 
 /// A single personal data access record from the KRON audit log.
@@ -66,8 +68,8 @@ pub fn deadline_status(detected_at_iso: &str) -> (bool, i64) {
     };
 
     let now = chrono::Utc::now();
-    let elapsed_hours = (now.signed_duration_since(detected.with_timezone(&chrono::Utc)))
-        .num_hours();
+    let elapsed_hours =
+        (now.signed_duration_since(detected.with_timezone(&chrono::Utc))).num_hours();
     let hours_remaining = 72 - elapsed_hours;
     let overdue = hours_remaining < 0;
     (overdue, hours_remaining)
@@ -96,18 +98,21 @@ pub fn render_html_section(
     if access_records.is_empty() {
         html.push_str("<p class=\"ok\">No personal data access events in this period.</p>\n");
     } else {
-        html.push_str("<table>\n<thead><tr>\
+        html.push_str(
+            "<table>\n<thead><tr>\
             <th>Actor</th><th>Type</th><th>Action</th>\
             <th>Data Category</th><th>Records</th>\
             <th>Accessed At</th><th>Purpose</th><th>Consent</th>\
-            </tr></thead>\n<tbody>\n");
+            </tr></thead>\n<tbody>\n",
+        );
 
         for r in access_records {
             let consent_class = if r.consent_recorded { "ok" } else { "warn" };
-            html.push_str(&format!(
+            let _ = writeln!(
+                html,
                 "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td>\
                  <td>{}</td><td>{}</td><td>{}</td>\
-                 <td class=\"{consent_class}\">{}</td></tr>\n",
+                 <td class=\"{consent_class}\">{}</td></tr>",
                 html_escape(&r.actor_id),
                 html_escape(&r.actor_type),
                 html_escape(&r.action),
@@ -116,10 +121,9 @@ pub fn render_html_section(
                 html_escape(&r.accessed_at),
                 r.purpose
                     .as_deref()
-                    .map(html_escape)
-                    .unwrap_or_else(|| "<em>not recorded</em>".to_owned()),
+                    .map_or_else(|| "<em>not recorded</em>".to_owned(), html_escape),
                 if r.consent_recorded { "Yes" } else { "No" },
-            ));
+            );
         }
         html.push_str("</tbody></table>\n");
     }
@@ -129,27 +133,34 @@ pub fn render_html_section(
     if breaches.is_empty() {
         html.push_str("<p class=\"ok\">No data breach incidents in this period.</p>\n");
     } else {
-        html.push_str("<table>\n<thead><tr>\
+        html.push_str(
+            "<table>\n<thead><tr>\
             <th>Alert ID</th><th>Detected At</th><th>Nature</th>\
             <th>Affected</th><th>Deadline Status</th>\
-            </tr></thead>\n<tbody>\n");
+            </tr></thead>\n<tbody>\n",
+        );
 
         for b in breaches {
-            let status_class = if b.notification_overdue { "critical" } else { "ok" };
+            let status_class = if b.notification_overdue {
+                "critical"
+            } else {
+                "ok"
+            };
             let deadline_text = if b.notification_overdue {
                 format!("OVERDUE by {} hours", b.hours_until_deadline.unsigned_abs())
             } else {
                 format!("{} hours remaining", b.hours_until_deadline)
             };
-            html.push_str(&format!(
+            let _ = writeln!(
+                html,
                 "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td>\
-                 <td class=\"{status_class}\">{deadline_text}</td></tr>\n",
+                 <td class=\"{status_class}\">{deadline_text}</td></tr>",
                 html_escape(&b.alert_id),
                 html_escape(&b.detected_at),
                 html_escape(&b.nature),
                 b.estimated_affected
                     .map_or("Unknown".to_owned(), |n| n.to_string()),
-            ));
+            );
         }
         html.push_str("</tbody></table>\n");
     }

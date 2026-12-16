@@ -48,11 +48,12 @@ async fn check_collector(config: &CtlConfig) -> Result<String, CtlError> {
 
 /// Run a storage health check and return the backend name.
 async fn check_storage(config: &CtlConfig) -> Result<String, CtlError> {
+    use kron_storage::StorageEngine as _;
+
     let storage = AdaptiveStorage::new(&config.inner)
         .await
         .map_err(|e| CtlError::Storage(e.to_string()))?;
 
-    use kron_storage::StorageEngine as _;
     storage
         .health_check()
         .await

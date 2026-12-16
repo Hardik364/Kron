@@ -1,7 +1,7 @@
 //! `kron-ctl storage stats` — show storage backend statistics.
 //!
 //! Connects to the configured storage backend and prints:
-//! - Backend type (DuckDB or ClickHouse)
+//! - Backend type (`DuckDB` or `ClickHouse`)
 //! - Health status
 //! - Latency statistics (p50/p99 for recent queries)
 //! - Deployment mode

@@ -74,6 +74,14 @@ fn tokenize(condition: &str) -> Vec<String> {
                     chars.next();
                 }
                 if !word.is_empty() {
+                    // `count()` is one token: the word loop stops at '(', so join it here.
+                    if word == "count" {
+                        let mut lookahead = chars.clone();
+                        if lookahead.next() == Some('(') && lookahead.next() == Some(')') {
+                            chars = lookahead;
+                            word.push_str("()");
+                        }
+                    }
                     tokens.push(word);
                 }
             }

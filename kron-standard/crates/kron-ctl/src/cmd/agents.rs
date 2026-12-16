@@ -3,7 +3,7 @@
 //! ## Subcommands
 //!
 //! - `list`   — fetch all registered agents from the collector and print a table
-//! - `create` — pre-register a new agent; prints the assigned agent_id
+//! - `create` — pre-register a new agent; prints the assigned `agent_id`
 
 use crate::{
     client::CollectorClient,

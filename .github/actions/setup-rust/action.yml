@@ -1,0 +1,37 @@
+name: Set up the Rust build
+description: Rust toolchain, a shared build cache, and the system packages the Kron crates need to compile.
+
+inputs:
+  components:
+    description: Extra rustup components, such as clippy.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@stable
+      with:
+        components: ${{ inputs.components }}
+
+    # All three workspaces build into one shared target dir (CARGO_TARGET_DIR in ci.yml).
+    - uses: Swatinem/rust-cache@v2
+      with:
+        # Keep compiled dependencies even when a check fails, so the next run is fast.
+        cache-on-failure: true
+        workspaces: |
+          kron-core -> ../target
+          kron-nano -> ../target
+          kron-standard -> ../target
+
+    # clang and the libbpf headers compile kron-agent's eBPF programs.
+    # cmake and OpenSSL build librdkafka for kron-bus.
+    - name: Install system packages
+      shell: bash
+      run: |
+        # A third-party source on the runner image (packages.microsoft.com) sometimes
+        # fails with 403. The packages below come from Ubuntu's archive, so carry on
+        # and let apt-get install report anything that is really missing.
+        sudo apt-get update -qq -o Acquire::Retries=3 ||
+          echo "::warning::apt-get update reported errors; installing from the sources that did update"
+        sudo apt-get install -y --no-install-recommends clang libbpf-dev cmake pkg-config libssl-dev

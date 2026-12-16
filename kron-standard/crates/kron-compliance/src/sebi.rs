@@ -14,6 +14,8 @@
 //! - IRP testing → SOAR playbook execution records.
 //! - VA/PT → integration with external scanner results (future phase).
 
+use std::fmt::Write as _;
+
 use serde::{Deserialize, Serialize};
 
 /// SEBI CSCRF compliance metrics for a reporting period.
@@ -54,37 +56,33 @@ pub fn render_html_section(metrics: &SebiMetrics) -> String {
     html.push_str("<h2>SEBI CSCRF — Compliance Report</h2>\n");
 
     html.push_str("<h3>SOC Metrics</h3>\n");
-    html.push_str("<table>\n<thead><tr>\
+    html.push_str(
+        "<table>\n<thead><tr>\
         <th>Metric</th><th>Value</th><th>SEBI Target</th><th>Status</th>\
-        </tr></thead>\n<tbody>\n");
+        </tr></thead>\n<tbody>\n",
+    );
 
-    let mttd_ok = metrics
-        .mttd_secs
-        .map_or(true, |v| v <= MTTD_TARGET_SECS);
-    let mtta_ok = metrics
-        .mtta_secs
-        .map_or(true, |v| v <= MTTA_TARGET_SECS);
-    let mttr_ok = metrics
-        .mttr_secs
-        .map_or(true, |v| v <= MTTR_TARGET_SECS);
+    let detect_ok = metrics.mttd_secs.map_or(true, |v| v <= MTTD_TARGET_SECS);
+    let ack_ok = metrics.mtta_secs.map_or(true, |v| v <= MTTA_TARGET_SECS);
+    let resolve_ok = metrics.mttr_secs.map_or(true, |v| v <= MTTR_TARGET_SECS);
 
     html.push_str(&metric_row(
         "MTTD (Mean Time to Detect)",
         &metrics.mttd_secs.map_or("N/A".to_owned(), fmt_duration),
         "≤ 15 min",
-        mttd_ok,
+        detect_ok,
     ));
     html.push_str(&metric_row(
         "MTTA (Mean Time to Acknowledge)",
         &metrics.mtta_secs.map_or("N/A".to_owned(), fmt_duration),
         "≤ 30 min",
-        mtta_ok,
+        ack_ok,
     ));
     html.push_str(&metric_row(
         "MTTR (Mean Time to Resolve)",
         &metrics.mttr_secs.map_or("N/A".to_owned(), fmt_duration),
         "≤ 4 hr",
-        mttr_ok,
+        resolve_ok,
     ));
     html.push_str(&metric_row(
         "SOC 24×7 Operational",
@@ -96,22 +94,33 @@ pub fn render_html_section(metrics: &SebiMetrics) -> String {
     html.push_str("</tbody></table>\n");
 
     html.push_str("<h3>Incident Response Plan (IRP) Evidence</h3>\n");
-    html.push_str(&format!(
-        "<p>SOAR playbook executions (IRP tests/responses): <strong>{}</strong></p>\n",
+    let _ = writeln!(
+        html,
+        "<p>SOAR playbook executions (IRP tests/responses): <strong>{}</strong></p>",
         metrics.playbook_executions
-    ));
+    );
 
     html.push_str("<h3>SLA Breach Summary</h3>\n");
-    html.push_str(&format!(
-        "<p>MTTD SLA breaches (>15 min): <strong class=\"{}\">{}</strong></p>\n",
-        if metrics.mttd_sla_breaches > 0 { "warn" } else { "ok" },
+    let _ = writeln!(
+        html,
+        "<p>MTTD SLA breaches (>15 min): <strong class=\"{}\">{}</strong></p>",
+        if metrics.mttd_sla_breaches > 0 {
+            "warn"
+        } else {
+            "ok"
+        },
         metrics.mttd_sla_breaches,
-    ));
-    html.push_str(&format!(
-        "<p>MTTR SLA breaches (>4 hr for critical): <strong class=\"{}\">{}</strong></p>\n",
-        if metrics.mttr_sla_breaches > 0 { "warn" } else { "ok" },
+    );
+    let _ = writeln!(
+        html,
+        "<p>MTTR SLA breaches (>4 hr for critical): <strong class=\"{}\">{}</strong></p>",
+        if metrics.mttr_sla_breaches > 0 {
+            "warn"
+        } else {
+            "ok"
+        },
         metrics.mttr_sla_breaches,
-    ));
+    );
 
     html.push_str("</section>\n");
     html

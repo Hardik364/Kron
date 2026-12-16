@@ -15,6 +15,7 @@
 #![forbid(unsafe_code)]
 
 // ── Embedded kron-nano binary (injected by build.rs) ────────────────────────
+#[cfg(target_os = "windows")]
 const KRON_NANO_BIN: &[u8] = include_bytes!(env!("KRON_NANO_EMBEDDED"));
 
 fn main() {
@@ -44,7 +45,7 @@ mod installer {
     use rsa::{
         pkcs1::EncodeRsaPrivateKey,
         pkcs8::{EncodePublicKey, LineEnding},
-        RsaPrivateKey,
+        PrivateKey,
     };
     use std::{
         io::Read,
@@ -59,8 +60,7 @@ mod installer {
     const DATA_DIR: &str = r"C:\ProgramData\KronNano";
     const SERVICE_NAME: &str = "KronNano";
     const SERVICE_DISPLAY: &str = "KRON Nano SIEM";
-    const SERVICE_DESC: &str =
-        "KRON Nano — single-binary SIEM with embedded DuckDB storage.";
+    const SERVICE_DESC: &str = "KRON Nano — single-binary SIEM with embedded DuckDB storage.";
 
     // ── Printer helpers ───────────────────────────────────────────────────────
     fn step(msg: &str) {
@@ -153,9 +153,7 @@ mod installer {
             .output();
         if status.map(|o| o.status.success()).unwrap_or(false) {
             step("Stopping existing service...");
-            let _ = Command::new("sc.exe")
-                .args(["stop", SERVICE_NAME])
-                .output();
+            let _ = Command::new("sc.exe").args(["stop", SERVICE_NAME]).output();
             std::thread::sleep(std::time::Duration::from_secs(2));
             let _ = Command::new("sc.exe")
                 .args(["delete", SERVICE_NAME])
@@ -180,8 +178,7 @@ mod installer {
             data_dir.join("logs"),
         ];
         for d in &dirs {
-            std::fs::create_dir_all(d)
-                .with_context(|| format!("create_dir_all({d:?})"))?;
+            std::fs::create_dir_all(d).with_context(|| format!("create_dir_all({d:?})"))?;
         }
         ok("Directories created");
         Ok(())
@@ -204,9 +201,8 @@ mod installer {
         }
 
         step("Generating RSA-2048 JWT key pair...");
-        let mut rng = rand::rngs::OsRng;
-        let private_key = RsaPrivateKey::new(&mut rng, 2048)
-            .context("RSA key generation failed")?;
+        let mut rng = rand::rngs::SysRng;
+        let private_key = PrivateKey::new(&mut rng, 2048).context("RSA key generation failed")?;
         let public_key = private_key.to_public_key();
 
         let private_pem = private_key
@@ -233,7 +229,14 @@ mod installer {
         let p = path.display().to_string();
         // Remove all inherited permissions, grant SYSTEM and Administrators full control
         let _ = Command::new("icacls")
-            .args([&p, "/inheritance:r", "/grant:r", "SYSTEM:(F)", "/grant:r", "Administrators:(F)"])
+            .args([
+                &p,
+                "/inheritance:r",
+                "/grant:r",
+                "SYSTEM:(F)",
+                "/grant:r",
+                "Administrators:(F)",
+            ])
             .output();
     }
 
@@ -253,7 +256,7 @@ mod installer {
         step("Writing kron.toml...");
 
         // TOML requires forward slashes or escaped backslashes
-        let d  = data_dir.display().to_string().replace('\\', "\\\\");
+        let d = data_dir.display().to_string().replace('\\', "\\\\");
         let kp = key_path.display().to_string().replace('\\', "\\\\");
         let pp = pub_path.display().to_string().replace('\\', "\\\\");
 
@@ -351,33 +354,42 @@ metrics_addr                = "0.0.0.0:9100"
             .map(|d| d.as_secs())
             .unwrap_or(0);
         // Format as YYYY-MM-DD HH:MM (UTC approximation — good enough for a comment)
-        let mins  = secs / 60;
-        let hours = mins  / 60;
-        let days  = hours / 24;
+        let mins = secs / 60;
+        let hours = mins / 60;
+        let days = hours / 24;
         let years_since_epoch = days / 365;
-        let year  = 1970 + years_since_epoch;
-        format!("{year}-??-?? (UTC)")  // approximate; fine for a config comment
+        let year = 1970 + years_since_epoch;
+        format!("{year}-??-?? (UTC)") // approximate; fine for a config comment
     }
 
     // ── Firewall rules ────────────────────────────────────────────────────────
     fn add_firewall_rules() {
         step("Configuring Windows Firewall...");
         let rules: &[(&str, &str, &str)] = &[
-            ("KronNano-API",          "TCP", "8080"),
-            ("KronNano-Collector-HTTP","TCP", "8081"),
-            ("KronNano-gRPC",         "TCP", "50051"),
-            ("KronNano-Syslog-UDP",   "UDP", "514"),
-            ("KronNano-Syslog-TLS",   "TCP", "6514"),
-            ("KronNano-Metrics",      "TCP", "9100"),
+            ("KronNano-API", "TCP", "8080"),
+            ("KronNano-Collector-HTTP", "TCP", "8081"),
+            ("KronNano-gRPC", "TCP", "50051"),
+            ("KronNano-Syslog-UDP", "UDP", "514"),
+            ("KronNano-Syslog-TLS", "TCP", "6514"),
+            ("KronNano-Metrics", "TCP", "9100"),
         ];
         for (name, proto, port) in rules {
             // Delete stale rule first (idempotent)
             let _ = Command::new("netsh")
-                .args(["advfirewall", "firewall", "delete", "rule", &format!("name={name}")])
+                .args([
+                    "advfirewall",
+                    "firewall",
+                    "delete",
+                    "rule",
+                    &format!("name={name}"),
+                ])
                 .output();
             let _ = Command::new("netsh")
                 .args([
-                    "advfirewall", "firewall", "add", "rule",
+                    "advfirewall",
+                    "firewall",
+                    "add",
+                    "rule",
                     &format!("name={name}"),
                     "dir=in",
                     "action=allow",
@@ -395,14 +407,15 @@ metrics_addr                = "0.0.0.0:9100"
     fn install_service(bin_path: &Path, config_path: &Path, data_dir: &Path) -> Result<()> {
         step(format!("Installing '{SERVICE_NAME}' Windows Service...").as_str());
 
-        let bin_str    = bin_path.display().to_string();
+        let bin_str = bin_path.display().to_string();
         let config_str = config_path.display().to_string();
-        let bin_cmd    = format!(r#""{bin_str}" --config "{config_str}""#);
+        let bin_cmd = format!(r#""{bin_str}" --config "{config_str}""#);
 
         // sc create
         let out = Command::new("sc.exe")
             .args([
-                "create", SERVICE_NAME,
+                "create",
+                SERVICE_NAME,
                 &format!("binPath= {bin_cmd}"),
                 &format!("DisplayName= {SERVICE_DISPLAY}"),
                 "start= auto",
@@ -451,9 +464,12 @@ metrics_addr                = "0.0.0.0:9100"
     fn set_service_recovery() -> Result<()> {
         let out = Command::new("sc.exe")
             .args([
-                "failure", SERVICE_NAME,
-                "reset=", "86400",
-                "actions=", "restart/5000/restart/5000/restart/5000",
+                "failure",
+                SERVICE_NAME,
+                "reset=",
+                "86400",
+                "actions=",
+                "restart/5000/restart/5000/restart/5000",
             ])
             .output()
             .context("sc.exe failure")?;
@@ -509,24 +525,56 @@ metrics_addr                = "0.0.0.0:9100"
         let ip = get_local_ip().unwrap_or_default();
 
         println!();
-        println!("  {}", "╔══════════════════════════════════════════════════════════╗".green());
-        println!("  {}", "║          KRON Nano installed successfully!               ║".green());
-        println!("  {}", "╚══════════════════════════════════════════════════════════╝".green());
+        println!(
+            "  {}",
+            "╔══════════════════════════════════════════════════════════╗".green()
+        );
+        println!(
+            "  {}",
+            "║          KRON Nano installed successfully!               ║".green()
+        );
+        println!(
+            "  {}",
+            "╚══════════════════════════════════════════════════════════╝".green()
+        );
         println!();
-        println!("  {}  {}", "Service".dark_grey(),  SERVICE_NAME.white().bold());
-        println!("  {}   {}", "Config".dark_grey(),  config_path.display().to_string().white());
-        println!("  {}     {}", "Data".dark_grey(),  data_dir.display().to_string().white());
-        println!("  {}   {}", "Tenant".dark_grey(),  tenant_id.bright_cyan());
+        println!(
+            "  {}  {}",
+            "Service".dark_grey(),
+            SERVICE_NAME.white().bold()
+        );
+        println!(
+            "  {}   {}",
+            "Config".dark_grey(),
+            config_path.display().to_string().white()
+        );
+        println!(
+            "  {}     {}",
+            "Data".dark_grey(),
+            data_dir.display().to_string().white()
+        );
+        println!("  {}   {}", "Tenant".dark_grey(), tenant_id.bright_cyan());
         println!();
-        println!("  {}  {}", "Dashboard:".dark_grey(), "http://localhost:8080".bright_cyan().underline());
+        println!(
+            "  {}  {}",
+            "Dashboard:".dark_grey(),
+            "http://localhost:8080".bright_cyan().underline()
+        );
         if !ip.is_empty() {
-            println!("  {}  {}", "Network:  ".dark_grey(), format!("http://{ip}:8080").bright_cyan().underline());
+            println!(
+                "  {}  {}",
+                "Network:  ".dark_grey(),
+                format!("http://{ip}:8080").bright_cyan().underline()
+            );
         }
         println!();
         println!("  {}", "Service commands:".dark_grey());
         println!("  {}  Stop-Service KronNano", "Stop    →".dark_grey());
         println!("  {}  Start-Service KronNano", "Start   →".dark_grey());
-        println!("  {}  Get-EventLog -LogName Application -Source KronNano -Newest 50", "Logs    →".dark_grey());
+        println!(
+            "  {}  Get-EventLog -LogName Application -Source KronNano -Newest 50",
+            "Logs    →".dark_grey()
+        );
         println!("  {}  .\\uninstall.ps1", "Remove  →".dark_grey());
         println!();
     }

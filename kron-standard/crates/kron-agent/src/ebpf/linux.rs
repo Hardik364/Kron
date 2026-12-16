@@ -2,16 +2,10 @@
 //!
 //! # Safety contract
 //!
-//! `unsafe` is required in two places:
-//!
-//! 1. `aya::Ebpf::load()` — loads the pre-compiled eBPF ELF object into the
-//!    kernel. Safety: the ELF object is produced by our own verified build
-//!    pipeline; we never load objects from untrusted paths.
-//!
-//! 2. Casting raw ring buffer bytes to `BpfProcessCreateEvent` etc. — the
-//!    kernel program writes exactly these structs (same `#[repr(C)]` layout
-//!    as `bpf/kron_types.h`). Safety: we validate the record length before
-//!    casting and only dereference after alignment verification.
+//! `unsafe` is required in one place: casting raw ring buffer bytes to
+//! `BpfProcessCreateEvent` etc. The kernel program writes exactly these
+//! structs (same `#[repr(C)]` layout as `bpf/kron_types.h`). Safety: we
+//! validate the record length before reading, and read unaligned.
 
 use std::mem;
 
@@ -61,13 +55,11 @@ impl EbpfManager {
     /// program cannot be attached to its hook point, or the ring buffer
     /// map cannot be opened.
     pub fn load(cfg: &EbpfConfig, event_tx: mpsc::Sender<RawBpfEvent>) -> Result<Self, AgentError> {
-        // Safety: loading our own verified eBPF ELF object is safe.
-        let mut ebpf = unsafe {
-            Ebpf::load(include_bytes_aligned!(concat!(
-                env!("OUT_DIR"),
-                "/kron_agent.bpf.o"
-            )))
-        }
+        // The object is built from bpf/ by build.rs; aya wants it 32-byte aligned.
+        let mut ebpf = Ebpf::load(aya::include_bytes_aligned!(concat!(
+            env!("OUT_DIR"),
+            "/kron_agent.bpf.o"
+        )))
         .map_err(|e| AgentError::Ebpf(format!("load eBPF object: {e}")))?;
 
         // Attach eBPF logger so kernel log messages surface via tracing.
@@ -84,16 +76,16 @@ impl EbpfManager {
         // Attach file_access tracepoint.
         Self::attach_tracepoint(&mut ebpf, "file_access", "syscalls", "sys_enter_openat")?;
 
-        // Open the shared ring buffer map.
-        let ring_buf: RingBuf<_> = ebpf
-            .map_mut("KRON_EVENTS")
-            .ok_or_else(|| AgentError::Ebpf("map KRON_EVENTS not found in eBPF object".to_owned()))?
-            .try_into()
+        // Take the shared ring buffer map out of `ebpf` so the reader thread can own it.
+        let events_map = ebpf.take_map("KRON_EVENTS").ok_or_else(|| {
+            AgentError::Ebpf("map KRON_EVENTS not found in eBPF object".to_owned())
+        })?;
+        let ring_buf = RingBuf::try_from(events_map)
             .map_err(|e| AgentError::Ebpf(format!("open KRON_EVENTS ring buffer: {e}")))?;
 
         let sensitive_paths = cfg.sensitive_paths.clone();
         let reader_task = tokio::task::spawn_blocking(move || {
-            run_ring_buffer_reader(ring_buf, event_tx, sensitive_paths);
+            run_ring_buffer_reader(ring_buf, &event_tx, &sensitive_paths);
         });
 
         tracing::info!("eBPF programs loaded and attached");
@@ -143,19 +135,6 @@ impl EbpfManager {
     }
 }
 
-/// Macro for including eBPF ELF bytes with correct alignment.
-///
-/// aya requires at least 8-byte alignment on the ELF object buffer.
-macro_rules! include_bytes_aligned {
-    ($path:expr) => {{
-        #[repr(C, align(8))]
-        struct AlignedBytes<const N: usize>([u8; N]);
-        static ALIGNED: AlignedBytes<{ include_bytes!($path).len() }> =
-            AlignedBytes(*include_bytes!($path));
-        &ALIGNED.0
-    }};
-}
-
 /// Blocking ring buffer reader loop.
 ///
 /// Reads records from `ring_buf`, decodes them by kind tag, and sends them
@@ -165,15 +144,15 @@ macro_rules! include_bytes_aligned {
 /// Exits when `event_tx` is dropped (all receivers gone — agent shutting down).
 fn run_ring_buffer_reader(
     mut ring_buf: RingBuf<aya::maps::MapData>,
-    event_tx: mpsc::Sender<RawBpfEvent>,
-    sensitive_paths: Vec<String>,
+    event_tx: &mpsc::Sender<RawBpfEvent>,
+    sensitive_paths: &[String],
 ) {
     loop {
-        // `next()` blocks until a record is available (epoll under the hood).
+        // `next()` returns None once the buffer is drained; it does not block.
         while let Some(item) = ring_buf.next() {
             let data: &[u8] = &item;
 
-            match decode_ring_buf_record(data, &sensitive_paths) {
+            match decode_ring_buf_record(data, sensitive_paths) {
                 Ok(Some(event)) => {
                     if event_tx.blocking_send(event).is_err() {
                         // Receiver dropped — agent is shutting down.
@@ -190,6 +169,8 @@ fn run_ring_buffer_reader(
                 }
             }
         }
+        // Drained: wait a moment rather than spin on an empty buffer.
+        std::thread::sleep(std::time::Duration::from_millis(10));
     }
 }
 

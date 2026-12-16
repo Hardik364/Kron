@@ -22,7 +22,10 @@ use serde_json::json;
 use std::time::Duration;
 use tokio::time::interval;
 
-use crate::{middleware::AuthUser, state::{ws_conn_acquire, ws_conn_release, AppState}};
+use crate::{
+    middleware::AuthUser,
+    state::{ws_conn_acquire, ws_conn_release, AppState},
+};
 
 /// `GET /api/v1/ws/alerts` — live alert stream WebSocket upgrade.
 ///
@@ -40,16 +43,15 @@ pub async fn ws_alerts(
 ) -> Response {
     let max = state.config.api.max_ws_connections_per_tenant;
     let tenant_id = user.tenant_id.to_string();
-    match ws_conn_acquire(&state.ws_conn_counts, &tenant_id, max) {
-        Ok(counter) => ws.on_upgrade(move |socket| handle_alerts_socket(socket, user, state, counter)),
-        Err(()) => {
-            tracing::warn!(tenant_id = %tenant_id, max, "WS alert connection limit reached");
-            (
-                StatusCode::TOO_MANY_REQUESTS,
-                format!("WebSocket connection limit of {max} reached for this tenant"),
-            )
-                .into_response()
-        }
+    if let Some(counter) = ws_conn_acquire(&state.ws_conn_counts, &tenant_id, max) {
+        ws.on_upgrade(move |socket| handle_alerts_socket(socket, user, state, counter))
+    } else {
+        tracing::warn!(tenant_id = %tenant_id, max, "WS alert connection limit reached");
+        (
+            StatusCode::TOO_MANY_REQUESTS,
+            format!("WebSocket connection limit of {max} reached for this tenant"),
+        )
+            .into_response()
     }
 }
 

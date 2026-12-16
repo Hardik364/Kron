@@ -126,9 +126,7 @@ static RULES_STORE: Lazy<dashmap::DashMap<String, HashMap<String, StoredRule>>> 
 fn tenant_rules_mut(
     tenant_id: &str,
 ) -> dashmap::mapref::one::RefMut<'_, String, HashMap<String, StoredRule>> {
-    RULES_STORE
-        .entry(tenant_id.to_owned())
-        .or_insert_with(HashMap::new)
+    RULES_STORE.entry(tenant_id.to_owned()).or_default()
 }
 
 /// Valid severity values for detection rules.
@@ -246,7 +244,7 @@ pub async fn create_rule(
         "rule created"
     );
 
-    let ctx = TenantContext::new(user.tenant_id, &user.user_id, &user.role.to_string());
+    let ctx = TenantContext::new(user.tenant_id, &user.user_id, user.role.to_string());
     audit(
         &state,
         &ctx,
@@ -301,16 +299,16 @@ pub async fn update_rule(
         .get_mut(&rule_id)
         .ok_or_else(|| ApiError::NotFound(format!("rule '{rule_id}' not found")))?;
 
-    rule.name = body.name.clone();
-    rule.rule_type = body.rule_type.clone();
-    rule.severity = body.severity.clone();
+    rule.name.clone_from(&body.name);
+    rule.rule_type.clone_from(&body.rule_type);
+    rule.severity.clone_from(&body.severity);
     rule.mitre_tactic = body.mitre_tactic;
     rule.mitre_technique = body.mitre_technique;
     rule.config = body.config;
 
     tracing::info!(user_id = %user.user_id, rule_id = %rule_id, "rule updated");
 
-    let ctx = TenantContext::new(user.tenant_id, &user.user_id, &user.role.to_string());
+    let ctx = TenantContext::new(user.tenant_id, &user.user_id, user.role.to_string());
     audit(
         &state,
         &ctx,
@@ -362,11 +360,11 @@ pub async fn delete_rule(
         .get_mut(&rule_id)
         .ok_or_else(|| ApiError::NotFound(format!("rule '{rule_id}' not found")))?;
 
-    rule.status = "deleted".to_owned();
+    "deleted".clone_into(&mut rule.status);
 
     tracing::info!(user_id = %user.user_id, rule_id = %rule_id, "rule soft-deleted");
 
-    let ctx = TenantContext::new(user.tenant_id, &user.user_id, &user.role.to_string());
+    let ctx = TenantContext::new(user.tenant_id, &user.user_id, user.role.to_string());
     audit(&state, &ctx, &user.user_id, "rule.delete", &rule_id, None).await;
 
     Ok(StatusCode::NO_CONTENT)
@@ -474,7 +472,7 @@ pub async fn import_sigma(
     );
 
     if imported > 0 {
-        let ctx = TenantContext::new(user.tenant_id, &user.user_id, &user.role.to_string());
+        let ctx = TenantContext::new(user.tenant_id, &user.user_id, user.role.to_string());
         audit(
             &state,
             &ctx,

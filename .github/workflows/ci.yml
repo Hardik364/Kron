@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [main, qa]
+  pull_request:
+    branches: [main, qa]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  # kron-nano and kron-standard use kron-core crates by path. One shared target dir
+  # means those crates (and heavy C++ deps like DuckDB) build once per job, not three times.
+  CARGO_TARGET_DIR: ${{ github.workspace }}/target
+  # Line tables keep backtraces readable and the target dir small.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  # DuckDB 0.10 bundles C++ sources that rely on <cstdint> arriving through other headers,
+  # which newer GCC versions no longer do. Remove this after upgrading the duckdb crate.
+  CXXFLAGS: -include cstdint
+
+# Main's branch protection requires the jobs named Check, Format, Clippy,
+# Unit Tests and Security Audit. Keep those names if you rename anything here.
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-rust
+      - name: cargo check
+        run: bash .github/scripts/each-workspace.sh cargo check --workspace --all-targets --locked --keep-going
+
+  fmt:
+    name: Format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: cargo fmt
+        run: bash .github/scripts/each-workspace.sh cargo fmt --all -- --check
+
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-rust
+        with:
+          components: clippy
+      - name: cargo clippy
+        run: bash .github/scripts/each-workspace.sh cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings
+
+  test:
+    name: Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-rust
+      - name: cargo test (libraries and binaries)
+        run: bash .github/scripts/each-workspace.sh cargo test --workspace --lib --bins --locked --no-fail-fast
+        env:
+          WORKSPACES: kron-core kron-standard
+      # kron-nano only has binaries, and cargo refuses --lib when there is no library.
+      - name: cargo test (kron-nano binaries)
+        if: success() || failure()
+        run: bash .github/scripts/each-workspace.sh cargo test --workspace --bins --locked --no-fail-fast
+        env:
+          WORKSPACES: kron-nano
+
+  audit:
+    name: Security Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: cargo audit
+        run: bash .github/scripts/each-workspace.sh cargo audit
+
+  mobile:
+    name: Mobile
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: kron-mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos

@@ -391,9 +391,9 @@ fn parse_3164_timestamp(ts_str: &str) -> chrono::DateTime<Utc> {
     // Example: "Jan  1 12:00:00"
     let now = Utc::now();
     let with_year = format!("{} {}", now.format("%Y"), ts_str.trim());
-    chrono::NaiveDateTime::parse_from_str(&with_year, "%Y %b %e %H:%M:%S")
-        .map(|ndt| chrono::DateTime::from_naive_utc_and_offset(ndt, Utc))
-        .unwrap_or(now)
+    chrono::NaiveDateTime::parse_from_str(&with_year, "%Y %b %e %H:%M:%S").map_or(now, |ndt| {
+        chrono::DateTime::from_naive_utc_and_offset(ndt, Utc)
+    })
 }
 
 /// Splits a syslog TAG field into (`app_name`, `message`).
@@ -405,9 +405,14 @@ fn split_tag(tag_and_msg: &str) -> (String, String) {
         .find(['[', ':', ' '])
         .unwrap_or(tag_and_msg.len());
     let app = tag_and_msg[..end].to_owned();
-    let msg = tag_and_msg[end..]
-        .trim_start_matches(['[', ']', ':', ' '])
-        .to_owned();
+    let mut rest = &tag_and_msg[end..];
+    // Skip an optional "[pid]" after the tag.
+    if let Some(after_bracket) = rest.strip_prefix('[') {
+        rest = after_bracket
+            .find(']')
+            .map_or(rest, |close| &after_bracket[close + 1..]);
+    }
+    let msg = rest.trim_start_matches([':', ' ']).to_owned();
     (app, msg)
 }
 

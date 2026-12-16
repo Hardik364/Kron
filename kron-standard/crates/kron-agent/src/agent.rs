@@ -62,7 +62,7 @@ impl Agent {
     /// eBPF load). Non-critical runtime errors are logged and absorbed.
     pub async fn run(self) -> Result<(), AgentError> {
         #[cfg(target_os = "linux")]
-        self.check_kernel_version()?;
+        Self::check_kernel_version()?;
 
         self.start_metrics_exporter()?;
 
@@ -209,7 +209,7 @@ impl Agent {
     ///
     /// Returns [`AgentError::KernelTooOld`] if below 5.4.
     #[cfg(target_os = "linux")]
-    fn check_kernel_version(&self) -> Result<(), AgentError> {
+    fn check_kernel_version() -> Result<(), AgentError> {
         let version = kernel_version_string();
         let parts: Vec<u64> = version
             .split('.')
@@ -520,8 +520,7 @@ fn read_hostname() -> String {
     #[cfg(target_os = "linux")]
     {
         std::fs::read_to_string("/proc/sys/kernel/hostname")
-            .map(|s| s.trim().to_owned())
-            .unwrap_or_else(|_| "unknown".to_owned())
+            .map_or_else(|_| "unknown".to_owned(), |s| s.trim().to_owned())
     }
     #[cfg(not(target_os = "linux"))]
     {

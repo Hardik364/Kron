@@ -17,8 +17,11 @@ anyhow = { workspace = true }
 
 # ── Windows-only runtime deps ─────────────────────────────────────────────────
 [target.'cfg(windows)'.dependencies]
-rsa     = { version = "0.9", features = ["pem"] }
-rand    = "0.8"
+rsa     = "0.10"
+# rsa 0.10 moved PEM encoding behind the pkcs1 and pkcs8 "pem" features.
+pkcs1   = { version = "0.8", features = ["pem"] }
+pkcs8   = { version = "0.11", features = ["pem"] }
+rand    = "0.10"
 uuid    = { version = "1", features = ["v4"] }
 colored = "2"
 winreg  = "0.52"
