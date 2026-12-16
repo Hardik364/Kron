@@ -23,7 +23,10 @@ use serde_json::json;
 use std::time::Duration;
 use tokio::time::interval;
 
-use crate::{middleware::AuthUser, state::{ws_conn_acquire, ws_conn_release, AppState}};
+use crate::{
+    middleware::AuthUser,
+    state::{ws_conn_acquire, ws_conn_release, AppState},
+};
 
 /// Query parameters for the event stream WebSocket.
 #[derive(Debug, Deserialize)]

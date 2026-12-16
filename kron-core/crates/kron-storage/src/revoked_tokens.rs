@@ -118,12 +118,12 @@ async fn persist(path: &Path, db: &RevokedTokenDb) -> Result<(), KronError> {
     let json = serde_json::to_string_pretty(db)
         .map_err(|e| KronError::Storage(format!("failed to serialize revoked_tokens: {e}")))?;
     let tmp = path.with_extension("json.tmp");
-    tokio::fs::write(&tmp, &json).await.map_err(|e| {
-        KronError::Storage(format!("failed to write revoked_tokens.json.tmp: {e}"))
-    })?;
-    tokio::fs::rename(&tmp, path).await.map_err(|e| {
-        KronError::Storage(format!("failed to rename revoked_tokens.json.tmp: {e}"))
-    })
+    tokio::fs::write(&tmp, &json)
+        .await
+        .map_err(|e| KronError::Storage(format!("failed to write revoked_tokens.json.tmp: {e}")))?;
+    tokio::fs::rename(&tmp, path)
+        .await
+        .map_err(|e| KronError::Storage(format!("failed to rename revoked_tokens.json.tmp: {e}")))
 }
 
 #[cfg(test)]
@@ -156,7 +156,10 @@ mod tests {
         let dir = TempDir::new().unwrap();
         {
             let store = RevokedTokenStore::open(dir.path()).await.unwrap();
-            store.revoke("jti-persist", unix_now() + 3600).await.unwrap();
+            store
+                .revoke("jti-persist", unix_now() + 3600)
+                .await
+                .unwrap();
         }
         let store2 = RevokedTokenStore::open(dir.path()).await.unwrap();
         assert!(store2.is_revoked("jti-persist").await);

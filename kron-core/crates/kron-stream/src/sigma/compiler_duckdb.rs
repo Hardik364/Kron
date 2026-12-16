@@ -86,7 +86,9 @@ fn resolve_quantifiers(clause: &str, rule: &SigmaRule) -> Result<String, StreamE
     // matching the opening `__` of the placeholder itself.
     while let Some(start) = result.find("__ONE_OF_") {
         let after_prefix = start + 9;
-        let end = result[after_prefix..].find("__").map(|e| after_prefix + e + 2);
+        let end = result[after_prefix..]
+            .find("__")
+            .map(|e| after_prefix + e + 2);
         let Some(end) = end else { break };
         let pattern = result[after_prefix..end - 2].to_string();
         let replacement = build_one_of_clause(&pattern, rule, &selection_names)?;
@@ -95,7 +97,9 @@ fn resolve_quantifiers(clause: &str, rule: &SigmaRule) -> Result<String, StreamE
 
     while let Some(start) = result.find("__ALL_OF_") {
         let after_prefix = start + 9;
-        let end = result[after_prefix..].find("__").map(|e| after_prefix + e + 2);
+        let end = result[after_prefix..]
+            .find("__")
+            .map(|e| after_prefix + e + 2);
         let Some(end) = end else { break };
         let pattern = result[after_prefix..end - 2].to_string();
         let replacement = build_all_of_clause(&pattern, rule, &selection_names)?;

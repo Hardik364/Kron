@@ -113,12 +113,11 @@ impl AssetStore {
         let file_path = data_dir.join("assets.json");
 
         let db = if file_path.exists() {
-            let raw = tokio::fs::read_to_string(&file_path).await.map_err(|e| {
-                KronError::Storage(format!("failed to read assets.json: {e}"))
-            })?;
-            serde_json::from_str::<AssetDb>(&raw).map_err(|e| {
-                KronError::Storage(format!("failed to parse assets.json: {e}"))
-            })?
+            let raw = tokio::fs::read_to_string(&file_path)
+                .await
+                .map_err(|e| KronError::Storage(format!("failed to read assets.json: {e}")))?;
+            serde_json::from_str::<AssetDb>(&raw)
+                .map_err(|e| KronError::Storage(format!("failed to parse assets.json: {e}")))?
         } else {
             AssetDb::default()
         };
@@ -210,9 +209,7 @@ impl AssetStore {
         let now = chrono::Utc::now().to_rfc3339();
         let mut touched = false;
         for asset in db.assets.values_mut() {
-            if asset.tenant_id == tenant_id
-                && asset.hostname.to_lowercase() == hostname_lower
-            {
+            if asset.tenant_id == tenant_id && asset.hostname.to_lowercase() == hostname_lower {
                 asset.last_seen_at = Some(now.clone());
                 touched = true;
                 break;
@@ -230,12 +227,12 @@ async fn persist(path: &Path, db: &AssetDb) -> Result<(), KronError> {
     let json = serde_json::to_string_pretty(db)
         .map_err(|e| KronError::Storage(format!("failed to serialize assets: {e}")))?;
     let tmp = path.with_extension("json.tmp");
-    tokio::fs::write(&tmp, &json).await.map_err(|e| {
-        KronError::Storage(format!("failed to write assets.json.tmp: {e}"))
-    })?;
-    tokio::fs::rename(&tmp, path).await.map_err(|e| {
-        KronError::Storage(format!("failed to rename assets.json.tmp: {e}"))
-    })
+    tokio::fs::write(&tmp, &json)
+        .await
+        .map_err(|e| KronError::Storage(format!("failed to write assets.json.tmp: {e}")))?;
+    tokio::fs::rename(&tmp, path)
+        .await
+        .map_err(|e| KronError::Storage(format!("failed to rename assets.json.tmp: {e}")))
 }
 
 #[cfg(test)]
@@ -270,13 +267,20 @@ mod tests {
     #[tokio::test]
     async fn test_asset_store_when_empty_then_get_by_hostname_returns_none() {
         let (store, _dir) = tmp_store().await;
-        assert!(store.get_by_hostname("t1", "web-01").await.unwrap().is_none());
+        assert!(store
+            .get_by_hostname("t1", "web-01")
+            .await
+            .unwrap()
+            .is_none());
     }
 
     #[tokio::test]
     async fn test_asset_store_when_upserted_then_get_by_hostname_finds_it() {
         let (store, _dir) = tmp_store().await;
-        store.upsert(make_asset("t1", "web-01", "10.0.0.1")).await.unwrap();
+        store
+            .upsert(make_asset("t1", "web-01", "10.0.0.1"))
+            .await
+            .unwrap();
         let found = store.get_by_hostname("t1", "web-01").await.unwrap();
         assert!(found.is_some());
         assert_eq!(found.unwrap().criticality, AssetCriticality::High);
@@ -285,7 +289,14 @@ mod tests {
     #[tokio::test]
     async fn test_asset_store_tenant_isolation() {
         let (store, _dir) = tmp_store().await;
-        store.upsert(make_asset("t1", "db-01", "10.0.0.2")).await.unwrap();
-        assert!(store.get_by_hostname("t2", "db-01").await.unwrap().is_none());
+        store
+            .upsert(make_asset("t1", "db-01", "10.0.0.2"))
+            .await
+            .unwrap();
+        assert!(store
+            .get_by_hostname("t2", "db-01")
+            .await
+            .unwrap()
+            .is_none());
     }
 }

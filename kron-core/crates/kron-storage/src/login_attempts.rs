@@ -132,7 +132,11 @@ impl LoginAttemptsStore {
         record.count += 1;
         if record.count >= max {
             record.lockout_until = Some(lockout_at);
-            tracing::warn!(key = key, count = record.count, "brute-force lockout triggered (persistent)");
+            tracing::warn!(
+                key = key,
+                count = record.count,
+                "brute-force lockout triggered (persistent)"
+            );
         }
 
         persist(&self.file_path, &*db).await
@@ -186,12 +190,12 @@ async fn persist(path: &Path, db: &LoginAttemptsDb) -> Result<(), KronError> {
     let json = serde_json::to_string_pretty(db)
         .map_err(|e| KronError::Storage(format!("failed to serialize login_attempts: {e}")))?;
     let tmp = path.with_extension("json.tmp");
-    tokio::fs::write(&tmp, &json).await.map_err(|e| {
-        KronError::Storage(format!("failed to write login_attempts.json.tmp: {e}"))
-    })?;
-    tokio::fs::rename(&tmp, path).await.map_err(|e| {
-        KronError::Storage(format!("failed to rename login_attempts.json.tmp: {e}"))
-    })
+    tokio::fs::write(&tmp, &json)
+        .await
+        .map_err(|e| KronError::Storage(format!("failed to write login_attempts.json.tmp: {e}")))?;
+    tokio::fs::rename(&tmp, path)
+        .await
+        .map_err(|e| KronError::Storage(format!("failed to rename login_attempts.json.tmp: {e}")))
 }
 
 #[cfg(test)]
@@ -202,7 +206,9 @@ mod tests {
 
     async fn tmp_store(max: u32, lockout_secs: u64) -> (LoginAttemptsStore, TempDir) {
         let dir = TempDir::new().unwrap();
-        let store = LoginAttemptsStore::open(dir.path(), max, lockout_secs).await.unwrap();
+        let store = LoginAttemptsStore::open(dir.path(), max, lockout_secs)
+            .await
+            .unwrap();
         (store, dir)
     }
 

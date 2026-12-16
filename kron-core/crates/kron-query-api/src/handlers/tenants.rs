@@ -152,7 +152,9 @@ pub async fn create_tenant(
 
     let name = req.name.trim().to_owned();
     if name.is_empty() {
-        return Err(ApiError::BadRequest("tenant name must not be empty".to_owned()));
+        return Err(ApiError::BadRequest(
+            "tenant name must not be empty".to_owned(),
+        ));
     }
     if !req.contact_email.contains('@') {
         return Err(ApiError::BadRequest(
@@ -221,7 +223,9 @@ pub async fn list_tenants(
     }
 
     let records = state.storage.tenants.list().await;
-    Ok(Json(records.into_iter().map(TenantResponse::from).collect()))
+    Ok(Json(
+        records.into_iter().map(TenantResponse::from).collect(),
+    ))
 }
 
 /// Returns a single tenant record.

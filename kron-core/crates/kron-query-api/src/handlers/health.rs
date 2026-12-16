@@ -7,11 +7,7 @@
 //! Failing readiness causes the load balancer to stop routing requests to this
 //! instance, preventing analysts from hitting a pod with a broken database connection.
 
-use axum::{
-    extract::State,
-    http::StatusCode,
-    Json,
-};
+use axum::{extract::State, http::StatusCode, Json};
 use serde::Serialize;
 
 use kron_storage::StorageEngine;

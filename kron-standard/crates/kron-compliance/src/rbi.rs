@@ -97,10 +97,12 @@ pub fn render_html_section(
     if privileged_records.is_empty() {
         html.push_str("<p class=\"ok\">No privileged access events in this period.</p>\n");
     } else {
-        html.push_str("<table>\n<thead><tr>\
+        html.push_str(
+            "<table>\n<thead><tr>\
             <th>Actor</th><th>Action</th><th>Resource</th>\
             <th>Timestamp</th><th>Result</th><th>Source IP</th>\
-            </tr></thead>\n<tbody>\n");
+            </tr></thead>\n<tbody>\n",
+        );
 
         for r in privileged_records {
             let result_class = match r.result.as_str() {
@@ -116,10 +118,7 @@ pub fn render_html_section(
                 html_escape(&r.resource),
                 html_escape(&r.timestamp),
                 html_escape(&r.result),
-                r.source_ip
-                    .as_deref()
-                    .map(html_escape)
-                    .unwrap_or_default(),
+                r.source_ip.as_deref().map(html_escape).unwrap_or_default(),
             ));
         }
         html.push_str("</tbody></table>\n");

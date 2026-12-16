@@ -75,18 +75,17 @@ impl TenantStore {
         let file_path = data_dir.join("tenants.json");
 
         let db = if file_path.exists() {
-            let raw = tokio::fs::read_to_string(&file_path).await.map_err(|e| {
-                KronError::Storage(format!("failed to read tenants.json: {e}"))
-            })?;
-            serde_json::from_str::<TenantDb>(&raw).map_err(|e| {
-                KronError::Storage(format!("tenants.json is corrupt: {e}"))
-            })?
+            let raw = tokio::fs::read_to_string(&file_path)
+                .await
+                .map_err(|e| KronError::Storage(format!("failed to read tenants.json: {e}")))?;
+            serde_json::from_str::<TenantDb>(&raw)
+                .map_err(|e| KronError::Storage(format!("tenants.json is corrupt: {e}")))?
         } else {
             // Ensure parent directory exists.
             if let Some(parent) = file_path.parent() {
-                tokio::fs::create_dir_all(parent).await.map_err(|e| {
-                    KronError::Storage(format!("failed to create data_dir: {e}"))
-                })?;
+                tokio::fs::create_dir_all(parent)
+                    .await
+                    .map_err(|e| KronError::Storage(format!("failed to create data_dir: {e}")))?;
             }
             TenantDb::default()
         };
@@ -215,17 +214,18 @@ impl TenantStore {
     ///
     /// Writes to a `.tmp` file then renames for atomicity.
     async fn flush(&self, db: &TenantDb) -> Result<(), KronError> {
-        let json = serde_json::to_string_pretty(db).map_err(|e| {
-            KronError::Storage(format!("failed to serialize tenants: {e}"))
-        })?;
+        let json = serde_json::to_string_pretty(db)
+            .map_err(|e| KronError::Storage(format!("failed to serialize tenants: {e}")))?;
 
         let tmp_path = self.file_path.with_extension("json.tmp");
-        tokio::fs::write(&tmp_path, &json).await.map_err(|e| {
-            KronError::Storage(format!("failed to write tenants.tmp: {e}"))
-        })?;
-        tokio::fs::rename(&tmp_path, &self.file_path).await.map_err(|e| {
-            KronError::Storage(format!("failed to rename tenants.tmp → tenants.json: {e}"))
-        })?;
+        tokio::fs::write(&tmp_path, &json)
+            .await
+            .map_err(|e| KronError::Storage(format!("failed to write tenants.tmp: {e}")))?;
+        tokio::fs::rename(&tmp_path, &self.file_path)
+            .await
+            .map_err(|e| {
+                KronError::Storage(format!("failed to rename tenants.tmp → tenants.json: {e}"))
+            })?;
 
         Ok(())
     }

@@ -80,15 +80,13 @@ fn start_metrics_exporter(addr: &str) -> Result<(), NormalizerError> {
     if addr.is_empty() {
         return Ok(());
     }
-    let addr_parsed: std::net::SocketAddr = addr.parse().map_err(|e| {
-        NormalizerError::Config(format!("invalid metrics_addr '{addr}': {e}"))
-    })?;
+    let addr_parsed: std::net::SocketAddr = addr
+        .parse()
+        .map_err(|e| NormalizerError::Config(format!("invalid metrics_addr '{addr}': {e}")))?;
     metrics_exporter_prometheus::PrometheusBuilder::new()
         .with_http_listener(addr_parsed)
         .install()
-        .map_err(|e| {
-            NormalizerError::Config(format!("cannot start Prometheus exporter: {e}"))
-        })?;
+        .map_err(|e| NormalizerError::Config(format!("cannot start Prometheus exporter: {e}")))?;
     tracing::info!(bind_addr = %addr, "Prometheus metrics exporter started");
     Ok(())
 }

@@ -66,8 +66,8 @@ pub fn deadline_status(detected_at_iso: &str) -> (bool, i64) {
     };
 
     let now = chrono::Utc::now();
-    let elapsed_hours = (now.signed_duration_since(detected.with_timezone(&chrono::Utc)))
-        .num_hours();
+    let elapsed_hours =
+        (now.signed_duration_since(detected.with_timezone(&chrono::Utc))).num_hours();
     let hours_remaining = 72 - elapsed_hours;
     let overdue = hours_remaining < 0;
     (overdue, hours_remaining)
@@ -96,11 +96,13 @@ pub fn render_html_section(
     if access_records.is_empty() {
         html.push_str("<p class=\"ok\">No personal data access events in this period.</p>\n");
     } else {
-        html.push_str("<table>\n<thead><tr>\
+        html.push_str(
+            "<table>\n<thead><tr>\
             <th>Actor</th><th>Type</th><th>Action</th>\
             <th>Data Category</th><th>Records</th>\
             <th>Accessed At</th><th>Purpose</th><th>Consent</th>\
-            </tr></thead>\n<tbody>\n");
+            </tr></thead>\n<tbody>\n",
+        );
 
         for r in access_records {
             let consent_class = if r.consent_recorded { "ok" } else { "warn" };
@@ -129,13 +131,19 @@ pub fn render_html_section(
     if breaches.is_empty() {
         html.push_str("<p class=\"ok\">No data breach incidents in this period.</p>\n");
     } else {
-        html.push_str("<table>\n<thead><tr>\
+        html.push_str(
+            "<table>\n<thead><tr>\
             <th>Alert ID</th><th>Detected At</th><th>Nature</th>\
             <th>Affected</th><th>Deadline Status</th>\
-            </tr></thead>\n<tbody>\n");
+            </tr></thead>\n<tbody>\n",
+        );
 
         for b in breaches {
-            let status_class = if b.notification_overdue { "critical" } else { "ok" };
+            let status_class = if b.notification_overdue {
+                "critical"
+            } else {
+                "ok"
+            };
             let deadline_text = if b.notification_overdue {
                 format!("OVERDUE by {} hours", b.hours_until_deadline.unsigned_abs())
             } else {

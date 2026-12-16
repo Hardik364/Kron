@@ -349,8 +349,7 @@ async fn publish_candidate(
         }
     };
 
-    let tenant_key =
-        Bytes::copy_from_slice(candidate.event.tenant_id.to_string().as_bytes());
+    let tenant_key = Bytes::copy_from_slice(candidate.event.tenant_id.to_string().as_bytes());
 
     if let Err(e) = producer
         .send(alert_topic, Some(tenant_key), payload, HashMap::new())

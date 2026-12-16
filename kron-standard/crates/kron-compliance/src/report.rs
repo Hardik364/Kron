@@ -28,9 +28,7 @@ use crate::{
     error::ComplianceError,
     rbi::{self, DataLocalisationRecord, PrivilegedAccessRecord},
     sebi::{self, SebiMetrics},
-    types::{
-        ComplianceFramework, ComplianceReport, ReportRequest, ReportStatus, ReportSummary,
-    },
+    types::{ComplianceFramework, ComplianceReport, ReportRequest, ReportStatus, ReportSummary},
 };
 
 /// Orchestrates compliance report generation for all supported frameworks.

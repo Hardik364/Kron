@@ -19,8 +19,8 @@ fn main() {
             // Fallback: workspace target/release relative to this manifest
             let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
             manifest
-                .join("..")   // crates/
-                .join("..")   // kron-nano/
+                .join("..") // crates/
+                .join("..") // kron-nano/
                 .join("target")
                 .join("release")
                 .join("kron-nano.exe")
@@ -28,7 +28,10 @@ fn main() {
 
     if bin_src.exists() {
         fs::copy(&bin_src, &embedded_dst).expect("Failed to copy kron-nano binary");
-        println!("cargo:warning=Embedding kron-nano from {}", bin_src.display());
+        println!(
+            "cargo:warning=Embedding kron-nano from {}",
+            bin_src.display()
+        );
     } else {
         // Placeholder: installer will abort with a clear message if this ships
         fs::write(&embedded_dst, b"PLACEHOLDER__REBUILD_WITH_KRON_NANO_BIN").unwrap();
@@ -39,7 +42,10 @@ fn main() {
         );
     }
 
-    println!("cargo:rustc-env=KRON_NANO_EMBEDDED={}", embedded_dst.display());
+    println!(
+        "cargo:rustc-env=KRON_NANO_EMBEDDED={}",
+        embedded_dst.display()
+    );
     println!("cargo:rerun-if-env-changed=KRON_NANO_BIN");
     println!("cargo:rerun-if-changed={}", bin_src.display());
 

@@ -9,8 +9,8 @@
 //! `tenant_id` is **never** stored here. It is extracted from the validated
 //! JWT on every request and lives only in [`crate::middleware::AuthUser`].
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 
 use jsonwebtoken::{DecodingKey, EncodingKey};
 use kron_types::KronConfig;
@@ -209,9 +209,11 @@ pub fn ws_conn_acquire(
 /// Call this when a WebSocket connection closes.
 pub fn ws_conn_release(counter: &AtomicUsize) {
     // Saturating sub guards against underflow in case of bugs.
-    counter.fetch_update(Ordering::AcqRel, Ordering::Relaxed, |v| {
-        Some(v.saturating_sub(1))
-    }).ok();
+    counter
+        .fetch_update(Ordering::AcqRel, Ordering::Relaxed, |v| {
+            Some(v.saturating_sub(1))
+        })
+        .ok();
 }
 
 /// Shared application state for all Axum handlers.

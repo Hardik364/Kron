@@ -177,7 +177,10 @@ fn archive_sync(
         // Create the tenant sub-directory if it does not exist.
         let tenant_dir = archive_dir.join(tenant_id);
         std::fs::create_dir_all(&tenant_dir).map_err(|e| {
-            KronError::Storage(format!("archive: failed to create dir {}: {e}", tenant_dir.display()))
+            KronError::Storage(format!(
+                "archive: failed to create dir {}: {e}",
+                tenant_dir.display()
+            ))
         })?;
 
         // Write a placeholder so canonicalize works before the file exists.
@@ -185,7 +188,9 @@ fn archive_sync(
         if !parquet_path.exists() {
             std::fs::File::create(&parquet_path)
                 .and_then(|mut f| f.write_all(b""))
-                .map_err(|e| KronError::Storage(format!("archive: create placeholder failed: {e}")))?;
+                .map_err(|e| {
+                    KronError::Storage(format!("archive: create placeholder failed: {e}"))
+                })?;
         }
 
         // Resolve the canonical path and verify it stays inside archive_dir (no traversal).
@@ -228,9 +233,7 @@ fn archive_sync(
                  WHERE tenant_id = ? \
                  AND strftime(ts, '%Y-%m-%d') = ?",
             )
-            .map_err(|e| {
-                KronError::Storage(format!("archive: prepare DELETE failed: {e}"))
-            })?;
+            .map_err(|e| KronError::Storage(format!("archive: prepare DELETE failed: {e}")))?;
         delete_stmt
             .execute(duckdb::params![tenant_id.as_str(), day.as_str()])
             .map_err(|e| {

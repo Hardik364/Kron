@@ -131,19 +131,23 @@ impl AdaptiveStorage {
         };
 
         // All platform-level JSON stores share the same data directory.
-        let data_dir = config.duckdb.path.parent().unwrap_or(std::path::Path::new("."));
+        let data_dir = config
+            .duckdb
+            .path
+            .parent()
+            .unwrap_or(std::path::Path::new("."));
 
-        let tenant_store = TenantStore::open(data_dir).await.map_err(|e| {
-            KronError::Storage(format!("failed to open tenant registry: {e}"))
-        })?;
+        let tenant_store = TenantStore::open(data_dir)
+            .await
+            .map_err(|e| KronError::Storage(format!("failed to open tenant registry: {e}")))?;
 
-        let user_store = UserStore::open(data_dir).await.map_err(|e| {
-            KronError::Storage(format!("failed to open user registry: {e}"))
-        })?;
+        let user_store = UserStore::open(data_dir)
+            .await
+            .map_err(|e| KronError::Storage(format!("failed to open user registry: {e}")))?;
 
-        let revoked_tokens = RevokedTokenStore::open(data_dir).await.map_err(|e| {
-            KronError::Storage(format!("failed to open revoked-token store: {e}"))
-        })?;
+        let revoked_tokens = RevokedTokenStore::open(data_dir)
+            .await
+            .map_err(|e| KronError::Storage(format!("failed to open revoked-token store: {e}")))?;
 
         let login_attempts = LoginAttemptsStore::open(
             data_dir,
@@ -153,9 +157,9 @@ impl AdaptiveStorage {
         .await
         .map_err(|e| KronError::Storage(format!("failed to open login-attempts store: {e}")))?;
 
-        let assets = AssetStore::open(data_dir).await.map_err(|e| {
-            KronError::Storage(format!("failed to open asset store: {e}"))
-        })?;
+        let assets = AssetStore::open(data_dir)
+            .await
+            .map_err(|e| KronError::Storage(format!("failed to open asset store: {e}")))?;
 
         Ok(Self {
             backend,
