@@ -76,9 +76,9 @@ pub fn render_html_section(
     } else {
         "critical"
     };
-    let _ = write!(
+    let _ = writeln!(
         html,
-        "<p class=\"{loc_class}\">Storage: {} | Server: {} | India Resident: {} | Cloud Egress: {}</p>\n",
+        "<p class=\"{loc_class}\">Storage: {} | Server: {} | India Resident: {} | Cloud Egress: {}</p>",
         html_escape(&localisation.storage_backend),
         html_escape(&localisation.server_hostname),
         if localisation.india_resident { "Yes ✓" } else { "No ✗" },
@@ -91,9 +91,9 @@ pub fn render_html_section(
 
     // ── Incident summary ──────────────────────────────────────────────────────
     html.push_str("<h3>Reportable Incidents</h3>\n");
-    let _ = write!(
+    let _ = writeln!(
         html,
-        "<p>Total reportable cyber incidents in period: <strong>{incident_count}</strong></p>\n"
+        "<p>Total reportable cyber incidents in period: <strong>{incident_count}</strong></p>"
     );
 
     // ── Privileged access trail ───────────────────────────────────────────────
@@ -114,10 +114,10 @@ pub fn render_html_section(
                 "failure" | "denied" => "warn",
                 _ => "",
             };
-            let _ = write!(
+            let _ = writeln!(
                 html,
                 "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td>\
-                 <td class=\"{result_class}\">{}</td><td>{}</td></tr>\n",
+                 <td class=\"{result_class}\">{}</td><td>{}</td></tr>",
                 html_escape(&r.actor_id),
                 html_escape(&r.action),
                 html_escape(&r.resource),

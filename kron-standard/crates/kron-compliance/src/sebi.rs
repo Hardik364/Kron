@@ -94,16 +94,16 @@ pub fn render_html_section(metrics: &SebiMetrics) -> String {
     html.push_str("</tbody></table>\n");
 
     html.push_str("<h3>Incident Response Plan (IRP) Evidence</h3>\n");
-    let _ = write!(
+    let _ = writeln!(
         html,
-        "<p>SOAR playbook executions (IRP tests/responses): <strong>{}</strong></p>\n",
+        "<p>SOAR playbook executions (IRP tests/responses): <strong>{}</strong></p>",
         metrics.playbook_executions
     );
 
     html.push_str("<h3>SLA Breach Summary</h3>\n");
-    let _ = write!(
+    let _ = writeln!(
         html,
-        "<p>MTTD SLA breaches (>15 min): <strong class=\"{}\">{}</strong></p>\n",
+        "<p>MTTD SLA breaches (>15 min): <strong class=\"{}\">{}</strong></p>",
         if metrics.mttd_sla_breaches > 0 {
             "warn"
         } else {
@@ -111,9 +111,9 @@ pub fn render_html_section(metrics: &SebiMetrics) -> String {
         },
         metrics.mttd_sla_breaches,
     );
-    let _ = write!(
+    let _ = writeln!(
         html,
-        "<p>MTTR SLA breaches (>4 hr for critical): <strong class=\"{}\">{}</strong></p>\n",
+        "<p>MTTR SLA breaches (>4 hr for critical): <strong class=\"{}\">{}</strong></p>",
         if metrics.mttr_sla_breaches > 0 {
             "warn"
         } else {

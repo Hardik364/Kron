@@ -108,11 +108,11 @@ pub fn render_html_section(
 
         for r in access_records {
             let consent_class = if r.consent_recorded { "ok" } else { "warn" };
-            let _ = write!(
+            let _ = writeln!(
                 html,
                 "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td>\
                  <td>{}</td><td>{}</td><td>{}</td>\
-                 <td class=\"{consent_class}\">{}</td></tr>\n",
+                 <td class=\"{consent_class}\">{}</td></tr>",
                 html_escape(&r.actor_id),
                 html_escape(&r.actor_type),
                 html_escape(&r.action),
@@ -151,10 +151,10 @@ pub fn render_html_section(
             } else {
                 format!("{} hours remaining", b.hours_until_deadline)
             };
-            let _ = write!(
+            let _ = writeln!(
                 html,
                 "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td>\
-                 <td class=\"{status_class}\">{deadline_text}</td></tr>\n",
+                 <td class=\"{status_class}\">{deadline_text}</td></tr>",
                 html_escape(&b.alert_id),
                 html_escape(&b.detected_at),
                 html_escape(&b.nature),

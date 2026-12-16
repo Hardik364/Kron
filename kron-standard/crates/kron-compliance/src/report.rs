@@ -149,9 +149,9 @@ impl ReportEngine {
         html.push_str("<table>\n<thead><tr><th>#</th><th>Category</th><th>Incidents</th></tr></thead>\n<tbody>\n");
 
         for cat in CertInCategory::all() {
-            let _ = write!(
+            let _ = writeln!(
                 html,
-                "<tr><td>{}</td><td>{}</td><td>0</td></tr>\n",
+                "<tr><td>{}</td><td>{}</td><td>0</td></tr>",
                 cat.number(),
                 cat.description()
             );
