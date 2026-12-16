@@ -83,7 +83,7 @@ compliance pressure (CERT-In/RBI/DPDP) that KRON is built to solve.
 
 Worth a 20-minute call this week?
 
-— Jashan
+— Hardik
 ```
 
 ---

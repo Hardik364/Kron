@@ -9,7 +9,7 @@
 ## How to Use This File
 
 - `[ ]` — not started
-- `[~]` — in progress (add your name: `[~ jashan]`)
+- `[~]` — in progress (add your name: `[~ hardik]`)
 - `[x]` — complete (add date: `[x 2026-01-15]`)
 - `[!]` — blocked (add reason: `[! waiting for X]`)
 

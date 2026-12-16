@@ -31,7 +31,7 @@ members = [
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.75"
-authors = ["Jashan <jashan@kron.security>"]
+authors = ["Hardik <hardik@kron.security>"]
 license = "Apache-2.0"
 
 [workspace.dependencies]

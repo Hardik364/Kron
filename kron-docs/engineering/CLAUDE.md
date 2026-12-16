@@ -26,7 +26,7 @@ If you write a TODO, it must have: a GitHub issue number, an owner, and a deadli
 A TODO without those three things is not acceptable.
 ```rust
 // ACCEPTABLE:
-// TODO(#142, jashan, v1.1): Replace with ONNX model when training data available
+// TODO(#142, hardik, v1.1): Replace with ONNX model when training data available
 
 // NOT ACCEPTABLE:
 // TODO: fix this later

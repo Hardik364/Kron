@@ -86,6 +86,6 @@ See LICENSE.md for details.
 
 ## Contact
 
-**Jashan** — Founder  
+**Hardik Bajaj** ([@Hardik364](https://github.com/Hardik364))  
 Website: kron.security  
 Email: hello@kron.security

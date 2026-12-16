@@ -264,6 +264,6 @@ cargo tree -p kron-nano | grep -E "clickhouse|rdkafka"
 - [ ] Decide relationship with existing `Hardik364/Kron` monorepo
 - [ ] Add `--version` flag to kron-nano binary (needed for CI smoke test)
 - [ ] Set up GitHub Actions secrets for cross-repo checkout in release.yml
-- [ ] Configure `GITHUB_ORG` in download-widget.html to `JashanCybersec`
+- [ ] Configure `GITHUB_ORG` in download-widget.html to `Hardik364`
 - [ ] Download GeoLite2-City.mmdb and document how to place it
 - [ ] Add alert notification credentials via dashboard post-install

@@ -2,7 +2,7 @@
 
 **Version:** 1.0  
 **Status:** Active  
-**Owner:** Jashan (Founder)  
+**Owner:** Hardik Bajaj  
 **Last Updated:** 2026
 
 ---
