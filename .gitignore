@@ -2,8 +2,7 @@
 target/
 **/target/
 
-# Cargo lock for libraries (keep for binaries)
-# Cargo.lock  ← intentionally not ignored for kron-nano/kron-standard
+# Cargo.lock is committed in every workspace so builds and CI are reproducible.
 
 # Secrets and keys
 *.pem
