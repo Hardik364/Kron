@@ -44,7 +44,7 @@ mod installer {
     use rsa::{
         pkcs1::EncodeRsaPrivateKey,
         pkcs8::{EncodePublicKey, LineEnding},
-        RsaPrivateKey,
+        PrivateKey,
     };
     use std::{
         io::Read,
@@ -200,9 +200,8 @@ mod installer {
         }
 
         step("Generating RSA-2048 JWT key pair...");
-        let mut rng = rand::rngs::OsRng;
-        let private_key =
-            RsaPrivateKey::new(&mut rng, 2048).context("RSA key generation failed")?;
+        let mut rng = rand::rngs::SysRng;
+        let private_key = PrivateKey::new(&mut rng, 2048).context("RSA key generation failed")?;
         let public_key = private_key.to_public_key();
 
         let private_pem = private_key

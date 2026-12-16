@@ -89,20 +89,11 @@ impl GeoIpLookup {
         let reader = self.reader.as_ref()?;
         metrics::record_geoip_lookup();
 
-        let city: geoip2::City = reader.lookup(addr).ok()?;
+        // A read error and an address missing from the database both mean "no data".
+        let city: geoip2::City = reader.lookup(addr).ok()?.decode().ok().flatten()?;
 
-        let country_code = city
-            .country
-            .as_ref()
-            .and_then(|c| c.iso_code)
-            .map(str::to_owned);
-
-        let city_name = city
-            .city
-            .as_ref()
-            .and_then(|c| c.names.as_ref())
-            .and_then(|names| names.get("en").copied())
-            .map(str::to_owned);
+        let country_code = city.country.iso_code.map(str::to_owned);
+        let city_name = city.city.names.english.map(str::to_owned);
 
         // ASN requires a separate GeoLite2-ASN database; not available here.
         if country_code.is_none() && city_name.is_none() {

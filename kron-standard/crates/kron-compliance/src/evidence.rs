@@ -15,7 +15,7 @@ use std::io::Write as _;
 
 use chrono::Utc;
 use uuid::Uuid;
-use zip::{write::FileOptions, ZipWriter};
+use zip::{write::SimpleFileOptions, ZipWriter};
 
 use crate::{
     error::ComplianceError,
@@ -39,7 +39,7 @@ pub fn build_evidence_package(
     let cursor = std::io::Cursor::new(Vec::<u8>::with_capacity(64 * 1024));
     let mut zip = ZipWriter::new(cursor);
 
-    let options = FileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
 
     // ── report.html ───────────────────────────────────────────────────────────
     zip.start_file("report.html", options)
