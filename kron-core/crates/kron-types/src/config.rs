@@ -173,9 +173,9 @@ pub struct DuckDbConfig {
     ///
     /// Events older than `cold_storage_retention_days` are exported to this
     /// directory as `{cold_archive_dir}/{tenant_id}/{date}.parquet` and deleted
-    /// from the live DuckDB file. Set to an empty path to disable archival.
+    /// from the live `DuckDB` file. Set to an empty path to disable archival.
     pub cold_archive_dir: PathBuf,
-    /// Number of days to keep events in the live DuckDB table before archiving.
+    /// Number of days to keep events in the live `DuckDB` table before archiving.
     ///
     /// Matches CERT-In's 180-day hot-tier requirement (total retention is
     /// 5 years across hot + cold tiers).

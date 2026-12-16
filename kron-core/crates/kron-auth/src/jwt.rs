@@ -306,7 +306,7 @@ mod tests {
         assert_eq!(claims.sub, "user-123");
         assert_eq!(claims.tenant_id, "tenant-456");
         assert_eq!(claims.role, "analyst");
-        assert!(!claims.jti.is_empty());
+        assert_ne!(claims.jti, "");
     }
 
     #[test]

@@ -5,6 +5,9 @@
 //     On Windows CI: set KRON_NANO_BIN to the compiled kron-nano.exe path.
 //     On dev / non-Windows: creates a zero-byte placeholder so compilation succeeds.
 //  2. Embed the UAC elevation manifest into the .exe (Windows only).
+//
+// A build script reports failure by panicking, so unwrap and expect are the right tools here.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::{env, fs, path::PathBuf};
 
@@ -13,9 +16,8 @@ fn main() {
     let embedded_dst = out_dir.join("kron-nano-embedded.exe");
 
     // ── Locate source binary ────────────────────────────────────────────────
-    let bin_src = env::var("KRON_NANO_BIN")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| {
+    let bin_src = env::var("KRON_NANO_BIN").map_or_else(
+        |_| {
             // Fallback: workspace target/release relative to this manifest
             let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
             manifest
@@ -24,7 +26,9 @@ fn main() {
                 .join("target")
                 .join("release")
                 .join("kron-nano.exe")
-        });
+        },
+        PathBuf::from,
+    );
 
     if bin_src.exists() {
         fs::copy(&bin_src, &embedded_dst).expect("Failed to copy kron-nano binary");

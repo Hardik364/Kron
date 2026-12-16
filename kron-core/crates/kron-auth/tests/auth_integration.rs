@@ -48,7 +48,7 @@ fn test_session_blocklist_revocation() {
 #[test]
 fn test_totp_secret_is_valid() {
     let secret = TotpService::generate_secret();
-    assert!(!secret.is_empty());
+    assert_ne!(secret, "");
     // Validate with a dummy code (will return false but must not error)
     let result = TotpService::validate_totp(&secret, "999999");
     assert!(result.is_ok());

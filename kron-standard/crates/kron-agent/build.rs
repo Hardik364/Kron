@@ -69,6 +69,8 @@ fn compile_ebpf_programs() {
             .arg("-D__TARGET_ARCH_x86")
             // Include the bpf/ directory for headers.
             .arg(format!("-I{}", bpf_dir.display()))
+            // Multiarch kernel headers (asm/types.h) on Debian and Ubuntu.
+            .args(["-I", "/usr/include/x86_64-linux-gnu"])
             // System bpf headers (libbpf-dev on Ubuntu).
             .args(["-I", "/usr/include/bpf"])
             .args(["-I", "/usr/local/include/bpf"])
