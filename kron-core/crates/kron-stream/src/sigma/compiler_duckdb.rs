@@ -1,4 +1,4 @@
-//! DuckDB SQL compiler for SIGMA rules.
+//! `DuckDB` SQL compiler for SIGMA rules.
 //!
 //! Generates `SELECT count(*) FROM events WHERE tenant_id = :tenant_id AND <detection>`
 //! queries using DuckDB-specific SQL functions.
@@ -9,16 +9,16 @@ use crate::sigma::compiler::{
     build_condition_clause, build_selection_clause, join_or, SqlCompiler,
 };
 
-/// Compiles [`SigmaRule`] detections into DuckDB SQL queries.
+/// Compiles [`SigmaRule`] detections into `DuckDB` SQL queries.
 pub struct DuckDbCompiler;
 
 impl SqlCompiler for DuckDbCompiler {
-    /// Compiles the rule into a DuckDB `SELECT count(*)` query.
+    /// Compiles the rule into a `DuckDB` `SELECT count(*)` query.
     ///
     /// Uses:
     /// - `LOWER(col) LIKE LOWER(pattern)` for case-insensitive matching.
     /// - `regexp_matches(col, pattern)` for regex matching.
-    /// - CIDR matching degrades to `1=0` (not natively supported in DuckDB 0.10).
+    /// - CIDR matching degrades to `1=0` (not natively supported in `DuckDB` 0.10).
     ///
     /// # Errors
     ///
@@ -32,7 +32,7 @@ impl SqlCompiler for DuckDbCompiler {
     }
 }
 
-/// Compiles the detection block to a DuckDB WHERE clause fragment.
+/// Compiles the detection block to a `DuckDB` WHERE clause fragment.
 fn compile_detection(rule: &SigmaRule) -> Result<String, StreamError> {
     if rule.detection.selections.is_empty() {
         return Err(StreamError::SigmaCompile {
@@ -60,11 +60,10 @@ fn compile_detection(rule: &SigmaRule) -> Result<String, StreamError> {
     };
 
     let raw_clause = build_condition_clause(&rule.detection.condition, &sel_clause);
-    let resolved = resolve_quantifiers(&raw_clause, rule)?;
-    Ok(resolved)
+    Ok(resolve_quantifiers(&raw_clause, rule))
 }
 
-/// DuckDB case-insensitive LIKE using ILIKE.
+/// `DuckDB` case-insensitive LIKE using ILIKE.
 ///
 /// Single quotes in `pattern` are escaped to prevent SQL injection.
 fn duckdb_ilike(col: &str, pattern: &str) -> String {
@@ -72,8 +71,8 @@ fn duckdb_ilike(col: &str, pattern: &str) -> String {
     format!("{col} ILIKE '{escaped}'")
 }
 
-/// Resolves `__ONE_OF__` and `__ALL_OF__` placeholders for DuckDB.
-fn resolve_quantifiers(clause: &str, rule: &SigmaRule) -> Result<String, StreamError> {
+/// Resolves `__ONE_OF__` and `__ALL_OF__` placeholders for `DuckDB`.
+fn resolve_quantifiers(clause: &str, rule: &SigmaRule) -> String {
     let mut result = clause.to_string();
     let selection_names: Vec<&str> = rule
         .detection
@@ -91,7 +90,7 @@ fn resolve_quantifiers(clause: &str, rule: &SigmaRule) -> Result<String, StreamE
             .map(|e| after_prefix + e + 2);
         let Some(end) = end else { break };
         let pattern = result[after_prefix..end - 2].to_string();
-        let replacement = build_one_of_clause(&pattern, rule, &selection_names)?;
+        let replacement = build_one_of_clause(&pattern, rule, &selection_names);
         result = format!("{}{}{}", &result[..start], replacement, &result[end..]);
     }
 
@@ -102,19 +101,15 @@ fn resolve_quantifiers(clause: &str, rule: &SigmaRule) -> Result<String, StreamE
             .map(|e| after_prefix + e + 2);
         let Some(end) = end else { break };
         let pattern = result[after_prefix..end - 2].to_string();
-        let replacement = build_all_of_clause(&pattern, rule, &selection_names)?;
+        let replacement = build_all_of_clause(&pattern, rule, &selection_names);
         result = format!("{}{}{}", &result[..start], replacement, &result[end..]);
     }
 
-    Ok(result)
+    result
 }
 
-/// Builds an OR clause from selections matching the glob pattern (DuckDB).
-fn build_one_of_clause(
-    pattern: &str,
-    rule: &SigmaRule,
-    names: &[&str],
-) -> Result<String, StreamError> {
+/// Builds an OR clause from selections matching the glob pattern (`DuckDB`).
+fn build_one_of_clause(pattern: &str, rule: &SigmaRule, names: &[&str]) -> String {
     let matching: Vec<&str> = names
         .iter()
         .copied()
@@ -122,7 +117,7 @@ fn build_one_of_clause(
         .collect();
 
     if matching.is_empty() {
-        return Ok("1=0".to_string());
+        return "1=0".to_string();
     }
 
     let clauses: Vec<String> = matching
@@ -135,15 +130,11 @@ fn build_one_of_clause(
         })
         .collect();
 
-    Ok(join_or(&clauses))
+    join_or(&clauses)
 }
 
-/// Builds an AND clause from all selections matching the glob pattern (DuckDB).
-fn build_all_of_clause(
-    pattern: &str,
-    rule: &SigmaRule,
-    names: &[&str],
-) -> Result<String, StreamError> {
+/// Builds an AND clause from all selections matching the glob pattern (`DuckDB`).
+fn build_all_of_clause(pattern: &str, rule: &SigmaRule, names: &[&str]) -> String {
     let matching: Vec<&str> = names
         .iter()
         .copied()
@@ -151,7 +142,7 @@ fn build_all_of_clause(
         .collect();
 
     if matching.is_empty() {
-        return Ok("1=0".to_string());
+        return "1=0".to_string();
     }
 
     let clauses: Vec<String> = matching
@@ -165,12 +156,12 @@ fn build_all_of_clause(
         .collect();
 
     if clauses.len() == 1 {
-        return Ok(clauses[0].clone());
+        return clauses[0].clone();
     }
-    Ok(format!("({})", clauses.join(" AND ")))
+    format!("({})", clauses.join(" AND "))
 }
 
-/// Simple glob match reused from the ClickHouse compiler.
+/// Simple glob match reused from the `ClickHouse` compiler.
 fn glob_matches(pattern: &str, name: &str) -> bool {
     if pattern == "*" {
         return true;

@@ -77,7 +77,7 @@ impl RevokedTokenStore {
         let mut db = self.state.write().await;
         db.tokens.insert(jti.to_owned(), expires_at_unix);
         tracing::info!(jti = jti, "JWT revoked persistently");
-        persist(&self.file_path, &*db).await
+        persist(&self.file_path, &db).await
     }
 
     /// Returns `true` if the given `jti` has been revoked.
@@ -100,7 +100,7 @@ impl RevokedTokenStore {
         let evicted = before - db.tokens.len();
         if evicted > 0 {
             tracing::debug!(evicted, "Evicted expired revoked tokens");
-            persist(&self.file_path, &*db).await
+            persist(&self.file_path, &db).await
         } else {
             Ok(())
         }
@@ -110,8 +110,7 @@ impl RevokedTokenStore {
 fn unix_now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+        .map_or(0, |d| d.as_secs())
 }
 
 async fn persist(path: &Path, db: &RevokedTokenDb) -> Result<(), KronError> {

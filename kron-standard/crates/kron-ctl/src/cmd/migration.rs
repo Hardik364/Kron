@@ -67,8 +67,7 @@ pub fn run_status(config: &CtlConfig) -> Result<(), CtlError> {
     println!("  Backend   : {backend}");
     println!();
 
-    let migrations =
-        load_migrations(&migrations_dir, backend).map_err(|e| CtlError::Migration(e))?;
+    let migrations = load_migrations(&migrations_dir, backend).map_err(CtlError::Migration)?;
 
     if migrations.is_empty() {
         println!("  No migration files found in {migrations_dir}");

@@ -37,7 +37,7 @@ use crate::pipeline::Pipeline;
 
 /// Runs the normalizer service until the given shutdown handle fires.
 ///
-/// Builds all subsystems (GeoIP, asset cache, storage, bus, pipeline) and
+/// Builds all subsystems (`GeoIP`, asset cache, storage, bus, pipeline) and
 /// runs the consumer loop.
 ///
 /// # Errors

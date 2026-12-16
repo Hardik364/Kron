@@ -73,17 +73,17 @@ const IOC_REFRESH_INTERVAL: Duration = Duration::from_secs(300);
 /// # Errors
 ///
 /// Returns an error if any subsystem fails to initialise.
+// Startup wiring reads best top to bottom in one place.
+#[allow(clippy::too_many_lines)]
 pub async fn run(config: KronConfig, shutdown: Arc<ShutdownHandle>) -> anyhow::Result<()> {
     tracing::info!("kron-stream starting");
 
     // ── Environment configuration ─────────────────────────────────────────────
     let rules_dir = std::env::var("KRON_STREAM_RULES_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("/var/lib/kron/rules"));
+        .map_or_else(|_| PathBuf::from("/var/lib/kron/rules"), PathBuf::from);
 
     let models_dir = std::env::var("KRON_STREAM_MODELS_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("/var/lib/kron/models"));
+        .map_or_else(|_| PathBuf::from("/var/lib/kron/models"), PathBuf::from);
 
     let alert_threshold: u8 = std::env::var("KRON_STREAM_ALERT_THRESHOLD")
         .ok()
@@ -191,7 +191,7 @@ pub async fn run(config: KronConfig, shutdown: Arc<ShutdownHandle>) -> anyhow::R
 
         let enriched_topic = kron_bus::topics::enriched_events(tenant_id);
         consumer
-            .subscribe(&[enriched_topic.clone()], "kron-stream")
+            .subscribe(std::slice::from_ref(&enriched_topic), "kron-stream")
             .await
             .with_context(|| format!("subscribing to {enriched_topic}"))?;
 

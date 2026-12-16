@@ -1,4 +1,4 @@
-//! MaxMind GeoLite2 IP enrichment.
+//! `MaxMind` `GeoLite2` IP enrichment.
 //!
 //! [`GeoIpLookup`] wraps a `maxminddb` reader and enriches events with
 //! country code, city name, and ASN for their `src_ip` and `dst_ip` fields.
@@ -14,7 +14,7 @@ use maxminddb::geoip2;
 
 use crate::metrics;
 
-/// Enrichment data extracted from a GeoLite2 City lookup.
+/// Enrichment data extracted from a `GeoLite2` City lookup.
 #[derive(Debug, Clone)]
 pub struct GeoInfo {
     /// ISO 3166-1 alpha-2 country code (e.g. `"IN"`, `"US"`).
@@ -29,7 +29,7 @@ pub struct GeoInfo {
 
 // ─── GeoIpLookup ─────────────────────────────────────────────────────────────
 
-/// Thin wrapper around a MaxMind `Reader` for GeoLite2-City lookups.
+/// Thin wrapper around a `MaxMind` `Reader` for GeoLite2-City lookups.
 ///
 /// Created once at startup and shared read-only across the pipeline.
 pub struct GeoIpLookup {
@@ -41,7 +41,7 @@ impl GeoIpLookup {
     /// Opens the GeoLite2-City MMDB file at `path`.
     ///
     /// If the file does not exist, returns a disabled [`GeoIpLookup`] with a
-    /// warning rather than an error (GeoIP enrichment is optional).
+    /// warning rather than an error (`GeoIP` enrichment is optional).
     ///
     /// # Errors
     ///
@@ -109,7 +109,7 @@ impl GeoIpLookup {
         })
     }
 
-    /// Applies GeoIP enrichment to `event.src_ip` and `event.dst_ip`.
+    /// Applies `GeoIP` enrichment to `event.src_ip` and `event.dst_ip`.
     pub fn enrich(&self, event: &mut KronEvent) {
         if let Some(ip) = event.src_ip {
             if let Some(geo) = self.lookup(IpAddr::V4(ip)) {

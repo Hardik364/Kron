@@ -93,8 +93,11 @@ fn parse_unix_epoch(s: &str) -> Option<DateTime<Utc>> {
 
     // Floating-point seconds
     if let Ok(f) = s.parse::<f64>() {
-        let secs = f as i64;
-        let nanos = ((f - secs as f64) * 1_000_000_000.0) as u32;
+        let whole = f.floor();
+        // Float-to-int `as` saturates and from_timestamp rejects out-of-range seconds;
+        // the fraction is in [0, 1), so the nanoseconds fit in a u32.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let (secs, nanos) = (whole as i64, ((f - whole) * 1_000_000_000.0) as u32);
         return DateTime::from_timestamp(secs, nanos);
     }
 

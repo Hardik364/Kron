@@ -25,7 +25,7 @@ use kron_types::{EventSource, KronEvent};
 pub enum EventFormat {
     /// Agent-originated event — already fully structured.
     AgentStructured,
-    /// ArcSight CEF (Common Event Format).
+    /// `ArcSight` CEF (Common Event Format).
     Cef,
     /// IBM LEEF (Log Event Extended Format).
     Leef,

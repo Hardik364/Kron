@@ -88,12 +88,8 @@ impl LoginAttemptsStore {
     /// the caller must reject the attempt immediately.
     pub async fn check_lockout(&self, key: &str) -> Option<u64> {
         let db = self.state.read().await;
-        let Some(record) = db.attempts.get(key) else {
-            return None;
-        };
-        let Some(lockout_until) = record.lockout_until else {
-            return None;
-        };
+        let record = db.attempts.get(key)?;
+        let lockout_until = record.lockout_until?;
         let now = unix_now();
         if now < lockout_until {
             Some(lockout_until - now)
@@ -139,7 +135,7 @@ impl LoginAttemptsStore {
             );
         }
 
-        persist(&self.file_path, &*db).await
+        persist(&self.file_path, &db).await
     }
 
     /// Clears the failure record for `key` after a successful login.
@@ -150,7 +146,7 @@ impl LoginAttemptsStore {
     pub async fn record_success(&self, key: &str) -> Result<(), KronError> {
         let mut db = self.state.write().await;
         if db.attempts.remove(key).is_some() {
-            persist(&self.file_path, &*db).await
+            persist(&self.file_path, &db).await
         } else {
             Ok(())
         }
@@ -172,7 +168,7 @@ impl LoginAttemptsStore {
             None => r.count > 0,
         });
         if db.attempts.len() < before {
-            persist(&self.file_path, &*db).await
+            persist(&self.file_path, &db).await
         } else {
             Ok(())
         }
@@ -182,8 +178,7 @@ impl LoginAttemptsStore {
 fn unix_now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
+        .map_or(0, |d| d.as_secs())
 }
 
 async fn persist(path: &Path, db: &LoginAttemptsDb) -> Result<(), KronError> {

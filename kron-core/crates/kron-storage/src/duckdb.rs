@@ -89,7 +89,7 @@ impl DuckDbEngine {
 
     /// Archives events older than `retention_days` to Parquet files under `archive_dir`.
     ///
-    /// Uses DuckDB's native `COPY … TO … (FORMAT PARQUET)` so no external crate is needed.
+    /// Uses `DuckDB`'s native `COPY … TO … (FORMAT PARQUET)` so no external crate is needed.
     /// One Parquet file is produced per tenant per calendar day (e.g.
     /// `{archive_dir}/{tenant_id}/2024-11-01.parquet`).
     ///
@@ -1145,7 +1145,7 @@ mod tests {
 
     fn test_migrations_dir() -> String {
         let manifest = env!("CARGO_MANIFEST_DIR");
-        format!("{}/../../migrations", manifest)
+        format!("{manifest}/../../migrations")
     }
 
     fn make_test_ctx() -> TenantContext {
@@ -1255,20 +1255,20 @@ mod tests {
             .expect("insert b");
 
         // Query as tenant A — must only see tenant A's events
-        let events_a = engine
+        let seen_by_a = engine
             .query_events(&ctx_a, None, 100)
             .await
             .expect("query a");
-        assert_eq!(events_a.len(), 1);
-        assert_eq!(events_a[0].tenant_id, ctx_a.tenant_id());
+        assert_eq!(seen_by_a.len(), 1);
+        assert_eq!(seen_by_a[0].tenant_id, ctx_a.tenant_id());
 
         // Query as tenant B — must only see tenant B's events
-        let events_b = engine
+        let seen_by_b = engine
             .query_events(&ctx_b, None, 100)
             .await
             .expect("query b");
-        assert_eq!(events_b.len(), 1);
-        assert_eq!(events_b[0].tenant_id, ctx_b.tenant_id());
+        assert_eq!(seen_by_b.len(), 1);
+        assert_eq!(seen_by_b[0].tenant_id, ctx_b.tenant_id());
     }
 
     #[tokio::test]
@@ -1379,11 +1379,11 @@ mod tests {
             .expect("insert");
 
         let filter = EventFilter::new().with_event_type("process_create".to_string());
-        let events = engine
+        let matched = engine
             .query_events(&ctx, Some(filter), 100)
             .await
             .expect("query");
-        assert_eq!(events.len(), 1);
-        assert_eq!(events[0].event_type, "process_create");
+        assert_eq!(matched.len(), 1);
+        assert_eq!(matched[0].event_type, "process_create");
     }
 }

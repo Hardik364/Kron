@@ -10,6 +10,8 @@
 //! - Personal data access trail → `audit_log` rows where `resource_type = 'personal_data'`.
 //! - Breach detection → alerts tagged with CERT-In Category 11 (data breach).
 
+use std::fmt::Write as _;
+
 use serde::{Deserialize, Serialize};
 
 /// A single personal data access record from the KRON audit log.
@@ -106,7 +108,8 @@ pub fn render_html_section(
 
         for r in access_records {
             let consent_class = if r.consent_recorded { "ok" } else { "warn" };
-            html.push_str(&format!(
+            let _ = write!(
+                html,
                 "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td>\
                  <td>{}</td><td>{}</td><td>{}</td>\
                  <td class=\"{consent_class}\">{}</td></tr>\n",
@@ -118,10 +121,9 @@ pub fn render_html_section(
                 html_escape(&r.accessed_at),
                 r.purpose
                     .as_deref()
-                    .map(html_escape)
-                    .unwrap_or_else(|| "<em>not recorded</em>".to_owned()),
+                    .map_or_else(|| "<em>not recorded</em>".to_owned(), html_escape),
                 if r.consent_recorded { "Yes" } else { "No" },
-            ));
+            );
         }
         html.push_str("</tbody></table>\n");
     }
@@ -149,7 +151,8 @@ pub fn render_html_section(
             } else {
                 format!("{} hours remaining", b.hours_until_deadline)
             };
-            html.push_str(&format!(
+            let _ = write!(
+                html,
                 "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td>\
                  <td class=\"{status_class}\">{deadline_text}</td></tr>\n",
                 html_escape(&b.alert_id),
@@ -157,7 +160,7 @@ pub fn render_html_section(
                 html_escape(&b.nature),
                 b.estimated_affected
                     .map_or("Unknown".to_owned(), |n| n.to_string()),
-            ));
+            );
         }
         html.push_str("</tbody></table>\n");
     }

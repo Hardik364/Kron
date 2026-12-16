@@ -20,9 +20,9 @@ use crate::sigma::fp_classifier::FpClassification;
 pub struct CompiledRule {
     /// The validated SIGMA rule AST.
     pub rule: SigmaRule,
-    /// Pre-compiled ClickHouse `SELECT count()` query, if compilation succeeded.
+    /// Pre-compiled `ClickHouse` `SELECT count()` query, if compilation succeeded.
     pub clickhouse_sql: Option<String>,
-    /// Pre-compiled DuckDB `SELECT count(*)` query, if compilation succeeded.
+    /// Pre-compiled `DuckDB` `SELECT count(*)` query, if compilation succeeded.
     pub duckdb_sql: Option<String>,
     /// False-positive classification derived from rule metadata.
     pub classification: FpClassification,

@@ -66,7 +66,7 @@ pub struct AssetListResponse {
 /// - `403` — role does not have Read permission on Assets.
 /// - `500` — storage query failure.
 #[tracing::instrument(
-    skip(state),
+    skip(state, _params),
     fields(user_id = %user.user_id, tenant_id = %user.tenant_id)
 )]
 pub async fn list_assets(

@@ -103,10 +103,10 @@ fn apply_field(key: &str, val: &Value, event: &mut KronEvent) {
             event.process_name = val.as_str().map(str::to_owned);
         }
         "pid" | "process_pid" => {
-            event.process_pid = val.as_u64().map(|n| n as u32);
+            event.process_pid = val.as_u64().and_then(|n| u32::try_from(n).ok());
         }
         "ppid" | "process_ppid" => {
-            event.process_ppid = val.as_u64().map(|n| n as u32);
+            event.process_ppid = val.as_u64().and_then(|n| u32::try_from(n).ok());
         }
         "cmdline" | "process_cmdline" | "args" => {
             event.process_cmdline = val.as_str().map(str::to_owned);
@@ -132,14 +132,14 @@ fn apply_field(key: &str, val: &Value, event: &mut KronEvent) {
         // Classification
         "event_type" | "eventType" | "type" => {
             if let Some(s) = val.as_str() {
-                event.event_type = s.to_owned();
+                s.clone_into(&mut event.event_type);
             }
         }
         "severity" | "sev" | "level" => {
             event.severity = parse_severity(val);
         }
         "category" | "event_category" => {
-            event.event_category = val.as_str().and_then(parse_category);
+            event.event_category = val.as_str().map(parse_category);
         }
         "message" | "msg" | "description" => {
             if let Some(s) = val.as_str() {
@@ -147,12 +147,8 @@ fn apply_field(key: &str, val: &Value, event: &mut KronEvent) {
             }
         }
 
-        // Auth
-        "auth_result" | "result" | "outcome" => {
-            event.fields.insert(key.to_owned(), json_to_string(val));
-        }
-
-        // Catch-all: flatten nested objects and store remaining keys
+        // Catch-all: flatten nested objects and store remaining keys, auth results
+        // ("auth_result", "result", "outcome") included.
         _ => {
             event.fields.insert(key.to_owned(), json_to_string(val));
         }
@@ -188,11 +184,11 @@ fn parse_severity(val: &Value) -> Severity {
             _ => Severity::Critical,
         },
         Value::String(s) => match s.to_ascii_lowercase().as_str() {
-            "info" | "informational" | "debug" | "notice" => Severity::Info,
             "low" | "minor" => Severity::Low,
             "medium" | "moderate" | "warning" | "warn" => Severity::Medium,
             "high" | "major" | "error" | "err" => Severity::High,
             "critical" | "crit" | "fatal" | "emergency" | "emerg" | "alert" => Severity::Critical,
+            // "info", "informational", "debug", "notice" and anything unrecognised.
             _ => Severity::Info,
         },
         _ => Severity::Info,
@@ -200,22 +196,22 @@ fn parse_severity(val: &Value) -> Severity {
 }
 
 /// Parses a string into an [`EventCategory`].
-fn parse_category(s: &str) -> Option<EventCategory> {
+fn parse_category(s: &str) -> EventCategory {
     let lower = s.to_ascii_lowercase();
     if lower.contains("auth") || lower.contains("login") || lower.contains("logon") {
-        Some(EventCategory::Authentication)
+        EventCategory::Authentication
     } else if lower.contains("network") || lower.contains("traffic") {
-        Some(EventCategory::Network)
+        EventCategory::Network
     } else if lower.contains("file") || lower.contains("fs") {
-        Some(EventCategory::File)
+        EventCategory::File
     } else if lower.contains("process") || lower.contains("exec") {
-        Some(EventCategory::Process)
+        EventCategory::Process
     } else if lower.contains("account") || lower.contains("user_mgmt") {
-        Some(EventCategory::Account)
+        EventCategory::Account
     } else if lower.contains("cloud") || lower.contains("aws") || lower.contains("azure") {
-        Some(EventCategory::Cloud)
+        EventCategory::Cloud
     } else {
-        Some(EventCategory::Other)
+        EventCategory::Other
     }
 }
 
@@ -265,7 +261,10 @@ mod tests {
         parse_into(raw, &mut event).unwrap();
 
         assert_eq!(
-            event.fields.get("custom_key").map(|s| s.as_str()),
+            event
+                .fields
+                .get("custom_key")
+                .map(std::string::String::as_str),
             Some("custom_val")
         );
     }

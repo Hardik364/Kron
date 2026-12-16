@@ -1,6 +1,6 @@
 //! CEF (Common Event Format) parser.
 //!
-//! Parses ArcSight CEF messages embedded in raw log lines, including CEF
+//! Parses `ArcSight` CEF messages embedded in raw log lines, including CEF
 //! carried inside syslog wrappers (`<13>Jan 15 ... CEF:0|...`).
 //!
 //! ## CEF wire format
@@ -28,8 +28,7 @@ use crate::timestamp;
 pub fn is_cef(raw: &str) -> bool {
     raw.find("CEF:")
         .and_then(|i| raw.get(i + 4..i + 5))
-        .map(|c| c.chars().next().map_or(false, |ch| ch.is_ascii_digit()))
-        .unwrap_or(false)
+        .is_some_and(|c| c.chars().next().is_some_and(|ch| ch.is_ascii_digit()))
 }
 
 // ─── Parsing ─────────────────────────────────────────────────────────────────
@@ -97,6 +96,8 @@ fn split_header(cef_str: &str) -> Result<(&str, &str, &str, &str, &str, &str), S
 // ─── Extension parser ────────────────────────────────────────────────────────
 
 /// Returns the static regex used to locate `key=` boundaries in the extension.
+// The pattern is a literal that clippy's invalid_regex lint checks, so `expect` cannot fire.
+#[allow(clippy::expect_used)]
 fn key_regex() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
@@ -131,8 +132,7 @@ fn parse_extension(ext: &str) -> Vec<(String, String)> {
 
         let value = ext
             .get(val_start..val_end)
-            .map(str::trim_end)
-            .unwrap_or("")
+            .map_or("", str::trim_end)
             .to_owned();
 
         if !key.is_empty() {
@@ -176,10 +176,9 @@ fn apply_field(key: &str, value: &str, event: &mut KronEvent) {
                 .fields
                 .insert("dst_hostname".to_owned(), value.to_owned());
         }
-        "suser" | "sourceUserName" if event.user_name.is_none() => {
-            event.user_name = Some(value.to_owned());
-        }
-        "duser" | "destinationUserName" if event.user_name.is_none() => {
+        "suser" | "sourceUserName" | "duser" | "destinationUserName"
+            if event.user_name.is_none() =>
+        {
             event.user_name = Some(value.to_owned());
         }
         "sproc" | "sourceProcessName" => {
@@ -200,7 +199,7 @@ fn apply_field(key: &str, value: &str, event: &mut KronEvent) {
             event.fields.insert("message".to_owned(), value.to_owned());
         }
         "cat" | "deviceEventCategory" => {
-            event.event_category = map_category(value);
+            event.event_category = Some(map_category(value));
         }
         _ => {
             event.fields.insert(key.to_owned(), value.to_owned());
@@ -226,24 +225,24 @@ fn parse_severity(s: &str) -> Severity {
 }
 
 /// Heuristically maps a CEF category string to an [`EventCategory`].
-fn map_category(cat: &str) -> Option<EventCategory> {
+fn map_category(cat: &str) -> EventCategory {
     let lower = cat.to_ascii_lowercase();
     if lower.contains("auth") || lower.contains("login") || lower.contains("logon") {
-        Some(EventCategory::Authentication)
+        EventCategory::Authentication
     } else if lower.contains("network") || lower.contains("traffic") || lower.contains("flow") {
-        Some(EventCategory::Network)
+        EventCategory::Network
     } else if lower.contains("file") || lower.contains("disk") {
-        Some(EventCategory::File)
+        EventCategory::File
     } else if lower.contains("process") || lower.contains("exec") {
-        Some(EventCategory::Process)
+        EventCategory::Process
     } else if lower.contains("account") || lower.contains("user") {
-        Some(EventCategory::Account)
+        EventCategory::Account
     } else {
-        Some(EventCategory::Other)
+        EventCategory::Other
     }
 }
 
-/// Converts a string to a snake_case event-type component.
+/// Converts a string to a `snake_case` event-type component.
 fn sanitize(s: &str) -> String {
     s.chars()
         .map(|c| {

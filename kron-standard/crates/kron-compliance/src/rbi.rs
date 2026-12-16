@@ -13,6 +13,8 @@
 //! - Incident reporting → alerts tagged with MITRE T1486 / T1489 / T1498.
 //! - Data localisation → deployment metadata (always on-premise in India).
 
+use std::fmt::Write as _;
+
 use serde::{Deserialize, Serialize};
 
 /// A privileged access record for the RBI IS audit trail.
@@ -74,7 +76,8 @@ pub fn render_html_section(
     } else {
         "critical"
     };
-    html.push_str(&format!(
+    let _ = write!(
+        html,
         "<p class=\"{loc_class}\">Storage: {} | Server: {} | India Resident: {} | Cloud Egress: {}</p>\n",
         html_escape(&localisation.storage_backend),
         html_escape(&localisation.server_hostname),
@@ -84,13 +87,14 @@ pub fn render_html_section(
         } else {
             localisation.cloud_egress.join(", ")
         },
-    ));
+    );
 
     // ── Incident summary ──────────────────────────────────────────────────────
     html.push_str("<h3>Reportable Incidents</h3>\n");
-    html.push_str(&format!(
+    let _ = write!(
+        html,
         "<p>Total reportable cyber incidents in period: <strong>{incident_count}</strong></p>\n"
-    ));
+    );
 
     // ── Privileged access trail ───────────────────────────────────────────────
     html.push_str("<h3>Privileged Access Audit Trail</h3>\n");
@@ -110,7 +114,8 @@ pub fn render_html_section(
                 "failure" | "denied" => "warn",
                 _ => "",
             };
-            html.push_str(&format!(
+            let _ = write!(
+                html,
                 "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td>\
                  <td class=\"{result_class}\">{}</td><td>{}</td></tr>\n",
                 html_escape(&r.actor_id),
@@ -119,7 +124,7 @@ pub fn render_html_section(
                 html_escape(&r.timestamp),
                 html_escape(&r.result),
                 r.source_ip.as_deref().map(html_escape).unwrap_or_default(),
-            ));
+            );
         }
         html.push_str("</tbody></table>\n");
     }

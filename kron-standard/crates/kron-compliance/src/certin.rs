@@ -152,7 +152,7 @@ impl std::fmt::Display for CertInCategory {
 /// if the input cannot be mapped.
 ///
 /// # Arguments
-/// * `event_type` — The KRON event_type string or MITRE tactic name.
+/// * `event_type` — The KRON `event_type` string or MITRE tactic name.
 ///
 /// # Errors
 ///

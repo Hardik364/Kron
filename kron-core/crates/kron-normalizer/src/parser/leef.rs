@@ -27,8 +27,7 @@ use crate::timestamp;
 pub fn is_leef(raw: &str) -> bool {
     raw.find("LEEF:")
         .and_then(|i| raw.get(i + 5..i + 6))
-        .map(|c| c.chars().next().map_or(false, |ch| ch.is_ascii_digit()))
-        .unwrap_or(false)
+        .is_some_and(|c| c.chars().next().is_some_and(|ch| ch.is_ascii_digit()))
 }
 
 // ─── Parsing ─────────────────────────────────────────────────────────────────
@@ -81,7 +80,7 @@ pub fn parse_into(raw: &str, event: &mut KronEvent) -> Result<(), String> {
 
 // ─── Header splitting ────────────────────────────────────────────────────────
 
-/// Splits the LEEF string into (version, vendor, product, eventId, attrs_string).
+/// Splits the LEEF string into (version, vendor, product, eventId, `attrs_string`).
 fn split_header(leef_str: &str) -> Result<(&str, &str, &str, &str, &str), String> {
     let mut parts = leef_str.splitn(6, '|');
     let ver_field = parts.next().ok_or("missing version")?; // "LEEF:1.0"
@@ -119,8 +118,7 @@ fn extract_leef2_delimiter(attrs_str: &str) -> char {
 fn skip_delimiter_field(attrs_str: &str) -> &str {
     attrs_str
         .find('|')
-        .map(|i| &attrs_str[i + 1..])
-        .unwrap_or(attrs_str)
+        .map_or(attrs_str, |i| &attrs_str[i + 1..])
 }
 
 // ─── Attribute parser ────────────────────────────────────────────────────────
@@ -128,7 +126,7 @@ fn skip_delimiter_field(attrs_str: &str) -> &str {
 /// Parses LEEF attribute string into `(key, value)` string pairs.
 ///
 /// Attributes are separated by `delimiter`. Each attribute is `key=value`.
-fn parse_attributes<'a>(attrs: &'a str, delimiter: char) -> Vec<(&'a str, &'a str)> {
+fn parse_attributes(attrs: &str, delimiter: char) -> Vec<(&str, &str)> {
     attrs
         .split(delimiter)
         .filter_map(|attr| {
@@ -169,14 +167,11 @@ fn apply_field(key: &str, value: &str, event: &mut KronEvent) {
                 event.user_name = Some(value.to_owned());
             }
         }
-        "srcPreNAT" | "srcPostNAT" => {
-            event.fields.insert(key.to_owned(), value.to_owned());
-        }
         "sev" | "severity" => {
             event.severity = parse_severity(value);
         }
         "cat" | "devEventCategory" => {
-            event.event_category = map_category(value);
+            event.event_category = Some(map_category(value));
         }
         "devTime" | "eventTime" => {
             if let Some(dt) = timestamp::parse_timestamp(value) {
@@ -189,6 +184,7 @@ fn apply_field(key: &str, value: &str, event: &mut KronEvent) {
         "msg" | "message" => {
             event.fields.insert("message".to_owned(), value.to_owned());
         }
+        // Everything else, NAT addresses (srcPreNAT, srcPostNAT) included.
         _ => {
             event.fields.insert(key.to_owned(), value.to_owned());
         }
@@ -209,22 +205,22 @@ fn parse_severity(s: &str) -> Severity {
 }
 
 /// Heuristically maps a LEEF category string to an [`EventCategory`].
-fn map_category(cat: &str) -> Option<EventCategory> {
+fn map_category(cat: &str) -> EventCategory {
     let lower = cat.to_ascii_lowercase();
     if lower.contains("auth") || lower.contains("login") {
-        Some(EventCategory::Authentication)
+        EventCategory::Authentication
     } else if lower.contains("network") || lower.contains("traffic") {
-        Some(EventCategory::Network)
+        EventCategory::Network
     } else if lower.contains("file") {
-        Some(EventCategory::File)
+        EventCategory::File
     } else if lower.contains("process") {
-        Some(EventCategory::Process)
+        EventCategory::Process
     } else {
-        Some(EventCategory::Other)
+        EventCategory::Other
     }
 }
 
-/// Converts a string to a snake_case identifier component.
+/// Converts a string to a `snake_case` identifier component.
 fn sanitize(s: &str) -> String {
     s.chars()
         .map(|c| {
@@ -278,7 +274,10 @@ mod tests {
         let mut event = blank_event();
         parse_into("LEEF:1.0|IBM|QRadar|7.2|E1|\tsrc=1.2.3.4", &mut event).unwrap();
         assert_eq!(
-            event.fields.get("leef_vendor").map(|s| s.as_str()),
+            event
+                .fields
+                .get("leef_vendor")
+                .map(std::string::String::as_str),
             Some("IBM")
         );
     }

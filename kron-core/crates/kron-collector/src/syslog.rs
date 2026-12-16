@@ -391,9 +391,9 @@ fn parse_3164_timestamp(ts_str: &str) -> chrono::DateTime<Utc> {
     // Example: "Jan  1 12:00:00"
     let now = Utc::now();
     let with_year = format!("{} {}", now.format("%Y"), ts_str.trim());
-    chrono::NaiveDateTime::parse_from_str(&with_year, "%Y %b %e %H:%M:%S")
-        .map(|ndt| chrono::DateTime::from_naive_utc_and_offset(ndt, Utc))
-        .unwrap_or(now)
+    chrono::NaiveDateTime::parse_from_str(&with_year, "%Y %b %e %H:%M:%S").map_or(now, |ndt| {
+        chrono::DateTime::from_naive_utc_and_offset(ndt, Utc)
+    })
 }
 
 /// Splits a syslog TAG field into (`app_name`, `message`).

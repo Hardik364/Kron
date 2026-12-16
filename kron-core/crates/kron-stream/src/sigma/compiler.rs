@@ -84,6 +84,8 @@ pub fn render_value_as_string(v: &FilterValue) -> String {
 ///
 /// `like_fn` is a backend-specific closure that wraps a column expression in a
 /// case-insensitive LIKE / ILIKE call.
+// One arm per Sigma modifier; splitting the match would scatter the mapping.
+#[allow(clippy::too_many_lines)]
 pub fn build_filter_clause<F>(
     filter: &FieldFilter,
     like_fn: F,
@@ -314,6 +316,7 @@ where
 }
 
 /// Joins clauses with ` OR `, wrapping in parens.
+#[must_use]
 pub fn join_or(clauses: &[String]) -> String {
     if clauses.is_empty() {
         return "1=0".to_string();
@@ -325,6 +328,7 @@ pub fn join_or(clauses: &[String]) -> String {
 }
 
 /// Joins clauses with ` AND `, wrapping in parens.
+#[must_use]
 pub fn join_and(clauses: &[String]) -> String {
     if clauses.is_empty() {
         return "1=1".to_string();

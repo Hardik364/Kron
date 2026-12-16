@@ -26,12 +26,13 @@ use tokio::sync::RwLock;
 use kron_types::KronError;
 
 /// Asset criticality level, used as a risk-score multiplier.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AssetCriticality {
     /// Non-production, low-value assets. Multiplier: 0.5.
     Low,
     /// Standard production assets. Multiplier: 1.0.
+    #[default]
     Medium,
     /// Domain controllers, databases, HSMs, payment systems. Multiplier: 2.0.
     High,
@@ -49,12 +50,6 @@ impl AssetCriticality {
             Self::High => 2.0,
             Self::Critical => 3.0,
         }
-    }
-}
-
-impl Default for AssetCriticality {
-    fn default() -> Self {
-        Self::Medium
     }
 }
 
@@ -177,7 +172,7 @@ impl AssetStore {
         let key = format!("{}:{}", asset.tenant_id, asset.asset_id);
         let mut db = self.state.write().await;
         db.assets.insert(key, asset);
-        persist(&self.file_path, &*db).await
+        persist(&self.file_path, &db).await
     }
 
     /// Returns all assets for the given tenant.
@@ -216,7 +211,7 @@ impl AssetStore {
             }
         }
         if touched {
-            persist(&self.file_path, &*db).await
+            persist(&self.file_path, &db).await
         } else {
             Ok(())
         }

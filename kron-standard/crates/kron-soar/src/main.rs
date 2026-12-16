@@ -1,7 +1,7 @@
 //! `kron-soar` — SOAR playbook engine for the KRON SIEM platform.
 //!
 //! Executes automated response playbooks triggered by analyst actions
-//! (WhatsApp reply, mobile app, web UI) or by autopilot mode.
+//! (`WhatsApp` reply, mobile app, web UI) or by autopilot mode.
 //!
 //! # Autopilot mode
 //!

@@ -15,6 +15,7 @@
 #![forbid(unsafe_code)]
 
 // ── Embedded kron-nano binary (injected by build.rs) ────────────────────────
+#[cfg(target_os = "windows")]
 const KRON_NANO_BIN: &[u8] = include_bytes!(env!("KRON_NANO_EMBEDDED"));
 
 fn main() {

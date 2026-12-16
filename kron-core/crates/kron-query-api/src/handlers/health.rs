@@ -91,7 +91,7 @@ pub async fn readiness(State(state): State<AppState>) -> (StatusCode, Json<Readi
 /// `GET /api/v1/version` — build information.
 ///
 /// Returns the crate version and the git commit SHA embedded at build time.
-/// Useful for verifying which build is deployed without SSHing into the node.
+/// Useful for verifying which build is deployed without `SSHing` into the node.
 pub async fn version() -> Json<VersionResponse> {
     Json(VersionResponse {
         version: env!("CARGO_PKG_VERSION"),

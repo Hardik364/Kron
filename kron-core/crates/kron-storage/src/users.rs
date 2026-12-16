@@ -153,7 +153,7 @@ impl UserStore {
         };
 
         db.users.insert(email_lower, user);
-        persist(&self.file_path, &*db).await
+        persist(&self.file_path, &db).await
     }
 
     /// Verifies a plaintext password against the stored Argon2id hash.
@@ -187,7 +187,7 @@ impl UserStore {
             KronError::Storage(format!("user not found for last_login update: {email}"))
         })?;
         user.last_login_at = Some(chrono::Utc::now().to_rfc3339());
-        persist(&self.file_path, &*db).await
+        persist(&self.file_path, &db).await
     }
 
     /// Returns the total number of registered users.
@@ -207,7 +207,7 @@ impl UserStore {
             KronError::Storage(format!("user not found for MFA enrollment: {email}"))
         })?;
         user.mfa_secret = Some(secret.to_owned());
-        persist(&self.file_path, &*db).await
+        persist(&self.file_path, &db).await
     }
 }
 

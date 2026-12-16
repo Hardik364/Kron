@@ -2,7 +2,7 @@
 //!
 //! [`Enricher`] holds all enrichment backends and applies them in order:
 //!
-//! 1. **GeoIP** — MaxMind GeoLite2 lookup for `src_ip` / `dst_ip`
+//! 1. **`GeoIP`** — `MaxMind` `GeoLite2` lookup for `src_ip` / `dst_ip`
 //! 2. **Asset** — hostname → asset record lookup (in-memory TTL cache)
 
 pub mod asset;
@@ -29,7 +29,7 @@ impl Enricher {
     /// Applies all enrichment steps to `event` in order.
     ///
     /// Steps:
-    /// 1. GeoIP for `src_ip` / `dst_ip`
+    /// 1. `GeoIP` for `src_ip` / `dst_ip`
     /// 2. Asset lookup for `hostname`
     pub fn enrich(&self, event: &mut KronEvent) {
         self.geoip.enrich(event);

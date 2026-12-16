@@ -17,7 +17,7 @@ pub enum NormalizerError {
     #[error("config error: {0}")]
     Config(String),
 
-    /// GeoIP database could not be opened or queried.
+    /// `GeoIP` database could not be opened or queried.
     #[error("geoip error: {0}")]
     GeoIp(String),
 

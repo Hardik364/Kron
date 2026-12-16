@@ -5,11 +5,11 @@
 //!
 //! # Endpoints
 //!
-//! - `POST   /api/v1/tenants`              — create tenant (super_admin)
-//! - `GET    /api/v1/tenants`              — list all tenants (super_admin)
-//! - `GET    /api/v1/tenants/{id}`         — get tenant (super_admin or own tenant)
-//! - `PUT    /api/v1/tenants/{id}/config`  — update per-tenant config (super_admin or own admin)
-//! - `DELETE /api/v1/tenants/{id}`         — offboard tenant + data purge (super_admin)
+//! - `POST   /api/v1/tenants`              — create tenant (`super_admin`)
+//! - `GET    /api/v1/tenants`              — list all tenants (`super_admin`)
+//! - `GET    /api/v1/tenants/{id}`         — get tenant (`super_admin` or own tenant)
+//! - `PUT    /api/v1/tenants/{id}/config`  — update per-tenant config (`super_admin` or own admin)
+//! - `DELETE /api/v1/tenants/{id}`         — offboard tenant + data purge (`super_admin`)
 
 use axum::{
     extract::{Path, State},
@@ -55,7 +55,7 @@ async fn audit(
 pub struct CreateTenantRequest {
     /// Human-readable organisation name.
     pub name: String,
-    /// Optional WhatsApp number for P1/P2 alerts (E.164 format).
+    /// Optional `WhatsApp` number for P1/P2 alerts (E.164 format).
     pub whatsapp_number: Option<String>,
     /// Primary contact email for compliance reports.
     pub contact_email: String,
@@ -74,7 +74,7 @@ pub struct TenantResponse {
     pub name: String,
     /// Contact email.
     pub contact_email: String,
-    /// WhatsApp number if configured.
+    /// `WhatsApp` number if configured.
     pub whatsapp_number: Option<String>,
     /// Active compliance frameworks.
     pub compliance_frameworks: Vec<String>,
@@ -104,7 +104,7 @@ impl From<TenantRecord> for TenantResponse {
 /// Request body for `PUT /api/v1/tenants/{id}/config`.
 #[derive(Debug, Deserialize)]
 pub struct UpdateTenantConfigRequest {
-    /// Replace WhatsApp number (omit to leave unchanged).
+    /// Replace `WhatsApp` number (omit to leave unchanged).
     pub whatsapp_number: Option<String>,
     /// Replace contact email (omit to leave unchanged).
     pub contact_email: Option<String>,
@@ -189,7 +189,7 @@ pub async fn create_tenant(
 
     tracing::info!(tenant_id = %tenant_id, name = %name, caller = %user.user_id, "tenant created");
 
-    let ctx = TenantContext::new(user.tenant_id, &user.user_id, &user.role.to_string());
+    let ctx = TenantContext::new(user.tenant_id, &user.user_id, user.role.to_string());
     audit(
         &state,
         &ctx,
@@ -265,7 +265,7 @@ pub async fn get_tenant(
 /// Updates per-tenant configuration fields.
 ///
 /// `super_admin` may update any tenant. `admin` may update their own tenant's
-/// WhatsApp number, language, and compliance frameworks.
+/// `WhatsApp` number, language, and compliance frameworks.
 ///
 /// # Errors
 ///
@@ -306,7 +306,7 @@ pub async fn update_tenant_config(
 
     tracing::info!(tenant_id = %tenant_id, caller = %user.user_id, "tenant config updated");
 
-    let ctx = TenantContext::new(user.tenant_id, &user.user_id, &user.role.to_string());
+    let ctx = TenantContext::new(user.tenant_id, &user.user_id, user.role.to_string());
     audit(
         &state,
         &ctx,
@@ -324,7 +324,7 @@ pub async fn update_tenant_config(
 ///
 /// Data purge of event/alert partitions is asynchronous. The audit log is
 /// retained for 7 years per CERT-In and RBI requirements.
-/// Only `super_admin` may offboard tenants. A super_admin cannot offboard
+/// Only `super_admin` may offboard tenants. A `super_admin` cannot offboard
 /// their own tenant as a safety guard.
 ///
 /// # Errors
@@ -377,7 +377,7 @@ pub async fn offboard_tenant(
         "tenant offboarded and data purge initiated"
     );
 
-    let ctx = TenantContext::new(user.tenant_id, &user.user_id, &user.role.to_string());
+    let ctx = TenantContext::new(user.tenant_id, &user.user_id, user.role.to_string());
     audit(
         &state,
         &ctx,

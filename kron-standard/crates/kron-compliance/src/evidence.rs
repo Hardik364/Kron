@@ -155,10 +155,9 @@ mod tests {
         let report = sample_report();
         let (pkg, bytes) = build_evidence_package(&report).unwrap();
         assert_eq!(pkg.report_id, "r-001");
-        assert!(!bytes.is_empty());
         assert_eq!(bytes.len() as u64, pkg.archive_bytes);
         // ZIP magic bytes: PK\x03\x04
-        assert_eq!(&bytes[..2], b"PK");
+        assert!(bytes.starts_with(b"PK\x03\x04"));
     }
 
     #[test]

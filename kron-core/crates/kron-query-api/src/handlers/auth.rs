@@ -125,7 +125,7 @@ pub async fn login(
     // For now, requiring the field to be present is a minimum security gate: it prevents
     // silent bypass of enrolled MFA accounts.
     if mfa_secret.is_some() {
-        if req.totp.as_deref().map(str::trim).unwrap_or("").is_empty() {
+        if req.totp.as_deref().map_or("", str::trim).is_empty() {
             tracing::warn!(email = %req.email, "login rejected: MFA enrolled but no TOTP provided");
             return Err(ApiError::Unauthorized(
                 "multi-factor authentication is required for this account".to_owned(),
@@ -213,16 +213,7 @@ async fn validate_credentials(
 
     let valid = match &user_opt {
         Some(user) => {
-            if user.status != "active" {
-                // Account exists but is suspended — run hash anyway to avoid timing leak.
-                state
-                    .storage
-                    .users
-                    .verify_password(email, password)
-                    .await
-                    .unwrap_or(false);
-                false
-            } else {
+            if user.status == "active" {
                 state
                     .storage
                     .users
@@ -232,6 +223,15 @@ async fn validate_credentials(
                         tracing::error!(error = %e, "password verification failed");
                         ApiError::Internal("credential verification failed".to_owned())
                     })?
+            } else {
+                // Account exists but is suspended — run hash anyway to avoid timing leak.
+                state
+                    .storage
+                    .users
+                    .verify_password(email, password)
+                    .await
+                    .unwrap_or(false);
+                false
             }
         }
         None => {
@@ -331,7 +331,9 @@ pub async fn refresh(
         ApiError::Internal("token decode error after refresh".to_owned())
     })?;
 
-    let expires_at = chrono::DateTime::from_timestamp(new_claims.exp as i64, 0)
+    let expires_at = i64::try_from(new_claims.exp)
+        .ok()
+        .and_then(|exp| chrono::DateTime::from_timestamp(exp, 0))
         .unwrap_or_else(chrono::Utc::now)
         .to_rfc3339();
 
@@ -366,7 +368,7 @@ pub async fn logout(State(state): State<AppState>, user: AuthUser) -> Result<Sta
         })?;
     tracing::info!(user_id = %user.user_id, jti = %user.jti, "user logged out");
 
-    let ctx = TenantContext::new(user.tenant_id, &user.user_id, &user.role.to_string());
+    let ctx = TenantContext::new(user.tenant_id, &user.user_id, user.role.to_string());
     let audit_entry = AuditLogEntry {
         actor_id: user.user_id.clone(),
         actor_type: "human".to_owned(),

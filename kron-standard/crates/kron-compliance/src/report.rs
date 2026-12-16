@@ -15,7 +15,7 @@
 //!
 //! HTML-first reports (see DECISIONS.md ADR-021).
 
-use std::sync::Arc;
+use std::{fmt::Write as _, sync::Arc};
 
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
@@ -36,6 +36,9 @@ pub struct ReportEngine {
     storage: Arc<AdaptiveStorage>,
 }
 
+// The gather and render steps are stubs until storage date-range queries land
+// (TODO #22). They stay async so `generate` does not change when they do.
+#[allow(clippy::unused_async, clippy::unused_async_trait_impl)]
 impl ReportEngine {
     /// Creates a new report engine backed by the given storage.
     #[must_use]
@@ -146,11 +149,12 @@ impl ReportEngine {
         html.push_str("<table>\n<thead><tr><th>#</th><th>Category</th><th>Incidents</th></tr></thead>\n<tbody>\n");
 
         for cat in CertInCategory::all() {
-            html.push_str(&format!(
+            let _ = write!(
+                html,
                 "<tr><td>{}</td><td>{}</td><td>0</td></tr>\n",
                 cat.number(),
                 cat.description()
-            ));
+            );
         }
         html.push_str("</tbody></table>\n");
         html.push_str("<p class=\"note\">Incident counts will populate once storage date-range queries are wired (v1.1).</p>\n");

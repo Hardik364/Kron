@@ -33,7 +33,7 @@ pub struct TenantRecord {
     pub name: String,
     /// Primary contact email for compliance reports.
     pub contact_email: String,
-    /// WhatsApp number in E.164 format for P1/P2 alerts, if configured.
+    /// `WhatsApp` number in E.164 format for P1/P2 alerts, if configured.
     pub whatsapp_number: Option<String>,
     /// Compliance frameworks enabled: `["cert_in", "dpdp", "rbi", "sebi"]`.
     pub compliance_frameworks: Vec<String>,
@@ -151,9 +151,8 @@ impl TenantStore {
     ) -> Result<Option<TenantRecord>, KronError> {
         let mut db = self.state.write().await;
 
-        let record = match db.tenants.get_mut(tenant_id) {
-            Some(r) => r,
-            None => return Ok(None),
+        let Some(record) = db.tenants.get_mut(tenant_id) else {
+            return Ok(None);
         };
 
         if let Some(wn) = whatsapp_number {
@@ -197,7 +196,7 @@ impl TenantStore {
             )));
         }
 
-        record.status = "offboarded".to_owned();
+        "offboarded".clone_into(&mut record.status);
         self.flush(&db).await
     }
 
@@ -206,8 +205,7 @@ impl TenantStore {
         let db = self.state.read().await;
         db.tenants
             .get(tenant_id)
-            .map(|r| r.status == "active")
-            .unwrap_or(false)
+            .is_some_and(|r| r.status == "active")
     }
 
     /// Atomically writes the in-memory state to disk.
