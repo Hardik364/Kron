@@ -8,6 +8,7 @@
 
 #include "vmlinux.h"
 #include "kron_types.h"
+#include "kron_helpers.h"
 #include <bpf/bpf_helpers.h>
 #include <bpf/bpf_tracing.h>
 #include <bpf/bpf_core_read.h>
@@ -43,7 +44,7 @@ int kron_process_create(struct trace_event_raw_sys_enter *ctx)
         return 0;
 
     /* Zero the scratch buffer before use. */
-    __builtin_memset(ev, 0, sizeof(*ev));
+    kron_zero(ev, sizeof(*ev));
 
     /* Populate header. */
     ev->header.kind      = KRON_EVENT_PROCESS_CREATE;
