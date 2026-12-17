@@ -1,0 +1,3 @@
+# Test-only RSA key pair for kron-auth unit tests. Never use it outside tests.
+# The repo ignores *.key, so this file is listed explicitly.
+!test_jwt.key

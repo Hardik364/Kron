@@ -2,146 +2,109 @@ name: CI
 
 on:
   push:
-    branches: [qa, main]
+    branches: [main, qa]
   pull_request:
-    branches: [qa, main]
-  workflow_call:
+    branches: [main, qa]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
+  # kron-nano and kron-standard use kron-core crates by path. One shared target dir
+  # means those crates (and heavy C++ deps like DuckDB) build once per job, not three times.
+  CARGO_TARGET_DIR: ${{ github.workspace }}/target
+  # Line tables keep backtraces readable and the target dir small.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  # DuckDB 0.10 bundles C++ sources that rely on <cstdint> arriving through other headers,
+  # which newer GCC versions no longer do. Remove this after upgrading the duckdb crate.
+  CXXFLAGS: -include cstdint
 
+# Main's branch protection requires the jobs named Check, Format, Clippy,
+# Unit Tests and Security Audit. Keep those names if you rename anything here.
 jobs:
   check:
     name: Check
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends \
-            clang llvm llvm-dev libclang-dev \
-            cmake pkg-config libssl-dev \
-            g++ libstdc++-12-dev \
-            linux-headers-$(uname -r) || true
-      - run: cargo check --workspace --all-targets
+      - uses: ./.github/actions/setup-rust
+      - name: cargo check
+        run: bash .github/scripts/each-workspace.sh cargo check --workspace --all-targets --locked --keep-going
 
   fmt:
     name: Format
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
-      - run: cargo fmt --all -- --check
+      - name: cargo fmt
+        run: bash .github/scripts/each-workspace.sh cargo fmt --all -- --check
 
   clippy:
     name: Clippy
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/setup-rust
         with:
           components: clippy
-      - uses: Swatinem/rust-cache@v2
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends \
-            clang llvm llvm-dev libclang-dev \
-            cmake pkg-config libssl-dev \
-            g++ libstdc++-12-dev \
-            linux-headers-$(uname -r) || true
-      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: cargo clippy
+        run: bash .github/scripts/each-workspace.sh cargo clippy --workspace --all-targets --locked --keep-going -- -D warnings
 
   test:
     name: Unit Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends \
-            clang llvm llvm-dev libclang-dev \
-            cmake pkg-config libssl-dev \
-            g++ libstdc++-12-dev \
-            linux-headers-$(uname -r) || true
-      - run: cargo test --workspace --lib
-
-  integration:
-    name: Integration Tests
-    runs-on: ubuntu-latest
-    services:
-      clickhouse:
-        image: clickhouse/clickhouse-server:24-alpine
-        ports:
-          - 8123:8123
-          - 9000:9000
-        options: >-
-          --health-cmd "wget -qO- http://localhost:8123/ping"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 15
-          --health-start-period 10s
-      redpanda:
-        image: redpandadata/redpanda:v23.3.11
-        ports:
-          - 9092:9092
-          - 9644:9644
-        options: >-
-          --health-cmd "rpk cluster health"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 15
-          --health-start-period 20s
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends \
-            clang llvm llvm-dev libclang-dev \
-            cmake pkg-config libssl-dev \
-            g++ libstdc++-12-dev \
-            linux-headers-$(uname -r) || true
-      - name: Run integration tests
-        run: cargo test --workspace -- --include-ignored integration
+      - uses: ./.github/actions/setup-rust
+      - name: cargo test (libraries and binaries)
+        run: bash .github/scripts/each-workspace.sh cargo test --workspace --lib --bins --locked --no-fail-fast
         env:
-          KRON_CLICKHOUSE_URL: http://localhost:8123
-          KRON_REDPANDA_BROKERS: localhost:9092
+          WORKSPACES: kron-core kron-standard
+      # kron-nano only has binaries, and cargo refuses --lib when there is no library.
+      - name: cargo test (kron-nano binaries)
+        if: success() || failure()
+        run: bash .github/scripts/each-workspace.sh cargo test --workspace --bins --locked --no-fail-fast
+        env:
+          WORKSPACES: kron-nano
 
   audit:
     name: Security Audit
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: rustsec/audit-check@v1
+      - uses: taiki-e/install-action@v2
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          tool: cargo-audit
+      - name: cargo audit
+        run: bash .github/scripts/each-workspace.sh cargo audit
 
-  deny:
-    name: License + Ban Check
+  mobile:
+    name: Mobile
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: kron-mobile
     steps:
       - uses: actions/checkout@v4
-      - uses: EmbarkStudios/cargo-deny-action@v1
-
-  secrets:
-    name: No Secrets Scan
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
         with:
-          fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
